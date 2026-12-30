@@ -1,0 +1,77 @@
+# CUB: skies
+
+A `.cub` file is a sky box: four sides that cover the upper half of the view, and a top.
+Scenes name one with `CubeFile`. The layout was checked against all 14 retail skies.
+
+## 1. File
+
+```
+u32  version
+u32  cubeCount
+u32  colourTablesOffset
+u32  cubeOffset[cubeCount]
+     colour tables              as in TRN files, not needed to draw the sky
+     cubes
+```
+
+## 2. Cube
+
+An 80-byte header, then one chunk for each tile:
+
+```
+u32  format                     22 (RGB555)
+u32  flags
+u16  tileMask[6]                one per face: bit n set = tile n is present
+u32  tileSize[6]                one per face: 2 bits per tile
+f32  cameraPosition[3]
+f32  cameraDirection[3]
+f32  cameraUp[3]
+```
+
+The two bits of a tile select its width and height: 0 = 512, 1 = 64, 2 = 128, 3 = 256.
+
+Faces are stored in the order north, west, south, east, top, bottom. A face is a grid of
+4×4 tiles numbered row by row from the top left. The sides only use the upper two rows, and
+the bottom is always empty.
+
+Chunks follow in face order, then tile order, for the tiles whose mask bit is set.
+
+## 3. Tile chunk
+
+```
+u32  value[10]
+     9 mip levels, smallest first
+```
+
+Level `i` (from 1 to 9) ends at `chunk + i * 4 + value[i]` and starts where the level before
+it ends. The next chunk starts at the end of level 9. Levels use the same
+[compression](TEXTURE_FORMAT.md#lzw-compression) as textures.
+
+Every tile repeats 4 pixels of its neighbours on each edge. Cut them off before joining
+tiles: a 128-pixel tile leaves 120 pixels, so a side becomes 480×240 and the top 480×480.
+
+## 4. Mapping
+
+For a view direction with X east, Y north and Z up, and `m` as the larger of `|x|` and `|y|`:
+
+| Face  | u               | v             |
+|-------|-----------------|---------------|
+| North | `0.5 + x / 2m`  | `1 - z / m`   |
+| South | `0.5 - x / 2m`  | `1 - z / m`   |
+| East  | `0.5 - y / 2m`  | `1 - z / m`   |
+| West  | `0.5 + y / 2m`  | `1 - z / m`   |
+| Top   | `0.5 + x / 2z`  | `0.5 + y / 2z`|
+
+`v = 0` is the first row of the image. The sky ends at the horizon.
+
+## 5. Fog
+
+The game draws fog on every track that has a sky, and none in stadiums. It is linear:
+
+```
+end   = 256 + 512 * visibility
+start = (1 - haziness) * (end - 128)
+```
+
+By default visibility is 1.0 and haziness 0.5, so fog starts at 320 and is solid at 768,
+which is also as far as the game draws. The colour comes from `[Fog]` in the scene.

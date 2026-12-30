@@ -1,17 +1,15 @@
-# MCM2 ENV Format Specification
+# ENV: track archives
 
 An `.ENV` file is one Motocross Madness 2 track. It is an encrypted archive that
 holds the track's scene description, terrain, vegetation, race routes and map
 images. The same container is used for the game's `.RES` files, and unencrypted for
 `.TEX` files.
 
-Everything below was checked against 11 retail archives (Airfield, Farm, Hillside,
-OpenPit, SkiLodge, SX01, SX02, Tag01, Tag02, Tag03, Trailer) unless marked
-otherwise. "Unknown" means the value has been observed but not explained.
+Everything below was checked against the 51 retail tracks. "Unknown" means the value has been observed but not explained.
 
 - All integers and floats are little-endian. `u8`, `u16` and `u32` are unsigned,
   `f32` is an IEEE float.
-- World axes are X = east, Y = up, Z = north.
+- World axes are X = east, Y = up, Z = north. One unit is about one foot.
 
 ## 1. Container
 
@@ -80,7 +78,8 @@ for each byte c of name:
 For ENV files the extension must be hashed as lowercase `.env`, whatever its case on
 disk. Those last four characters bring the hash to `0x73` from any of the 256
 possible states, so the track name has no effect and there is no need to compute the
-hash or search for the key.
+hash or search for the key. For `.RES` files the same thing happens with `.res`, which
+always gives `0x80`.
 
 Hashing the on-disk name `AIRFIELD.ENV` as written gives the wrong key: an uppercase
 `.ENV` ends in `0x53` or `0x93`.
@@ -102,18 +101,22 @@ names (`SX01.TRN`, `HillSide.tga`), so compare names case-insensitively.
 
 What an archive contains depends on `EventType` in its SCN:
 
-| EventType    | Checked archives                          | Files | `.esb` | `.tdf` | `.wpt` | Image pairs |
-|--------------|-------------------------------------------|-------|--------|--------|--------|-------------|
-| `Enduro`     | Airfield, Farm, OpenPit, SkiLodge, Trailer| 15    | 1      | 3      | 3      | 3           |
-| `National`   | Hillside                                  | 6     | 1      | 1      | –      | 1           |
-| `Supercross` | SX01, SX02                                | 5     | –      | 1      | –      | 1           |
-| `Tag`        | Tag01, Tag02, Tag03                       | 4     | –      | –      | –      | 1           |
+| EventType    | Tracks | Files | `.esb` | `.tdf` | `.wpt` | Image pairs |
+|--------------|--------|-------|--------|--------|--------|-------------|
+| `Baja`       | 5      | 15    | 1      | 3      | 3      | 3           |
+| `Enduro`     | 5      | 15    | 1      | 3      | 3      | 3           |
+| `National`   | 16     | 6     | 1      | 1      | –      | 1           |
+| `Quarry`     | 5      | 5     | 1      | –      | –      | 1           |
+| `Supercross` | 17     | 5     | –      | 1      | –      | 1           |
+| `Tag`        | 3      | 4     | –      | –      | –      | 1           |
 
-Every archive has exactly one `.scn` and one `.trn`. Enduro tracks have three races,
-numbered `<track>01` to `<track>03`. The others name their race files after the track.
+One Supercross track has no `EventType` key. Every archive has exactly one `.scn` and one
+`.trn`. Baja and Enduro tracks have three races. The others name their race files after the
+track.
 
 Models, skies, sounds and most textures are not in the ENV. The SCN refers to them by
-file name.
+file name: see [textures](TEXTURE_FORMAT.md), [models](MODEL_FORMAT.md),
+[animation](ANIMATION_FORMAT.md) and [skies](SKY_FORMAT.md).
 
 ## 3. SCN: scene description
 
@@ -138,9 +141,12 @@ INI-style text with CRLF line endings.
 | `[TerrainZone<n>]`               | Up to 8 zones: `SurfaceFriction`, `SurfaceDrag`, `SurfaceTraction`, `GenerateDust`, `GenerateDirt` |
 | `[Animations]`, `[Animation<n>]` | `NumberOfAnimations`; model (`SLT` or `MCF`), `AnimationType`, `VUE` path, `FPS`, placement, sound |
 | `[StaticModels]`, `[Model<n>]`   | `NumberOfStaticModels`; `SLT`, `Position`, `LookVector`, `UpVector`, `Scale`, sound |
-| `[ResourceFiles]`, `[Stadium]`   | Supercross and Tag only: stadium `.tex` files, `.seg` model and placement |
+| `[ResourceFiles]`, `[Stadium]`   | Supercross and Tag only: stadium `.tex` files; `.seg` file with the stadium's collision outline, and its placement |
 
 `LookVector` and `UpVector` are not always unit length. Normalise them before use.
+
+Stadium `.tex` archives reuse the same texture names. Look in the ones listed under
+`[ResourceFiles]` first, and never in the others.
 
 ### Terrain size
 
@@ -149,16 +155,17 @@ world width   (X) = TerrainWidth   * 256 * TerrainWidthScale
 world breadth (Z) = TerrainBreadth * 256 * TerrainBreadthScale
 ```
 
-| Tracks          | Tiles | Scale | World size  |
-|-----------------|-------|-------|-------------|
-| Supercross, Tag | 3×3   | 3.0   | 2304 × 2304 |
-| National        | 5×5   | 3.0   | 3840 × 3840 |
-| Enduro          | 6×6   | 4.5   | 6912 × 6912 |
+| Tracks          | Tiles | Scale                                    | World size   |
+|-----------------|-------|------------------------------------------|--------------|
+| Supercross, Tag | 3×3   | 3.0                                      | 2304         |
+| National        | 5×5   | 3.0 (13 tracks), 4.5 (2), 5.5 (1)        | 3840 to 7040 |
+| Baja, Enduro    | 6×6   | 4.5                                      | 6912         |
+| Quarry          | 6×6   | 4.5 (3 tracks), 3.0 (2)                  | 4608 or 6912 |
 
 ## 4. TRN: terrain
 
 Starts with `TRN\0`, then `u32` version = 5 and `u32` type = 1. It is the largest file
-in every archive. See [TRN_FORMAT.md](../TRN_FORMAT.md) for the full layout.
+in every archive. See [TRN](TRN_FORMAT.md) for the full layout.
 
 ## 5. ESB: vegetation
 
@@ -166,7 +173,7 @@ Strings are a `u8` length (including the NUL) followed by that many bytes. An
 "optional string" is a `u8` flag, followed by a string only if the flag is non-zero.
 
 ```
-u32  method                       1 = authored, 2 = auto (all checked files use 2)
+u32  method                       1 = authored, 2 = auto (all retail tracks use 2)
 
 256 times (vegetation slots):
   u8   present                    0 = empty slot, nothing more follows for it
@@ -201,17 +208,27 @@ u32  treeCount
 treeCount times (9 bytes):
   u8   slot                       index into the 256 vegetation slots
   u16  x                          east
-  u16  height
+  u16  y                          height of the ground
   u16  z                          north
-  u8   unknown[2]
+  u8   heightVariation            0 to 127
+  u8   radiusVariation            0 to 127
 ```
 
-This layout consumes all six checked ESB files exactly.
+All three coordinates use the same scale: `world = value / 65535 * world size`.
 
-Tree `x` and `z` span the whole terrain, so `world = value / 65535 * world size`. The
-second `u16` is the height, not a horizontal axis: it stays below 3,700 in every
-checked file, while the other two cover nearly the full 16-bit range on Enduro
-tracks. Its exact scale has not been confirmed.
+The variation bytes make a tree smaller than the average of its type:
+
+```
+height = meanHeight - (meanHeight - minHeight) * heightVariation / 128
+radius = meanRadius - (meanRadius - minRadius) * radiusVariation / 128
+```
+
+The tree's model has the name of its type. Scale it so that it is `height` tall and
+`2 * radius` wide. Far away the game draws the billboard texture instead, using the part
+from `uLeft` to `uRight` and `vBottom` to `vTop`, with the trunk at `uCenter`.
+
+With `usePlanarLighting`, normals point straight out from the trunk, and vertices whose own
+normal points down only get ambient light.
 
 The bitmap and Targa names refer to editor source files, which are not in the archive.
 
@@ -222,50 +239,41 @@ A sequence of records, each a `u8` tag followed by a fixed-size payload.
 | Tag    | Payload  | Meaning                                                    |
 |--------|----------|------------------------------------------------------------|
 | `0x01` | `u32`    | Number of sections                                         |
-| `0x02` | `f32`    | Unknown: 0 (Enduro), 1536 (Hillside), 768 (Supercross)     |
-| `0x03` | `f32`    | Unknown: same value as `0x02`                              |
-| `0x04` | `f32`    | Coordinate scale: 1.0 (Enduro), 3.0 (others)               |
-| `0x05` | `u32`    | Section index, from 0                                      |
-| `0x06` | `u32`    | Unknown: always 1                                          |
-| `0x07` | `f32`    | Section length, or `CD CD CD CD` (uninitialised) on Enduro |
+| `0x02` | `f32`    | X offset                                                   |
+| `0x03` | `f32`    | Z offset                                                   |
+| `0x04` | `f32`    | Scale                                                      |
+| `0x05` | `u32`    | Start of a section, with its index from 0                  |
+| `0x06` | `u8[4]`  | Unknown, usually 1                                         |
+| `0x07` | `f32`    | Section length. Not always filled in                       |
 | `0x08` | –        | Start of a point                                           |
-| `0x09` | `f32[3]` | Point on the route centre line                             |
+| `0x09` | `f32[3]` | Centre of the track                                        |
 | `0x0A` | `f32[3]` | One edge of the track                                      |
 | `0x0B` | `f32[3]` | Other edge of the track                                    |
 | `0x0C` | `f32`    | Approximate distance to the next point, 0 on the last      |
-| `0x0D` | `u32`    | Unknown: always 1                                          |
-| `0x0E` | `u32[2]` | Unknown: `0, 0` with one section, `0, 1` with two          |
-| `0x0F` | `f32[10]`| Position, direction, 4 unknown values                      |
-| `0x10` | `f32[10]`| Position, direction, 4 unknown values                      |
+| `0x0D` | `u32`    | Number of links that follow                                |
+| `0x0E` | `u32[2]` | Link: its index, and the section that comes next           |
+| `0x0F` | `f32[10]`| Position, direction, 4 values. National and Supercross only|
+| `0x10` | `f32[10]`| Position, direction, 4 values. National and Supercross only|
 
-They always appear in this order:
+The game ignores any other tag and goes on with the next byte. This matters: 14 of the 15
+Baja routes contain stray zero bytes around `0x06` and `0x07`.
 
 ```
-01 02 03 04
-once per section:
-  05 06 07
-  once per point:  08 09 0A 0B 0C
-  0D 0E
-0F 10                              National and Supercross only
+world x = x * scale + X offset
+world y = y * scale
+world z = z * scale + Z offset
 ```
 
-This grammar consumes all 18 checked TDF files exactly.
-
-- **Sections.** Enduro and National routes have one section, a closed loop whose last
-  point repeats the first. Supercross has two: a two-point start straight, then the
-  closed loop.
-- **Edges.** On Enduro tracks `0x09`, `0x0A` and `0x0B` are identical, so the route has
-  no width. On the others the first point lies between the other two, which is why they
-  are read here as a centre line and its edges.
-- **Lengths.** Where `0x07` is set, it equals the sum of the section's `0x0C` values.
-- **Height.** Y is 0 on National and Supercross routes, so take the height from the
-  terrain.
-- **Scale.** Multiplying by the `0x04` value to get world units is inferred from the
-  coordinate ranges and has not been confirmed in game code.
+- **Sections.** Baja, Enduro and National routes have one section, a closed loop whose last
+  point repeats the first. Most Supercross routes have two: a start straight, then the
+  loop. One has three and two have one.
+- **Edges.** On Enduro tracks the centre and both edges are the same, so the route has no
+  width.
+- **Height.** Y is 0 on National and Supercross routes. Take the height from the terrain.
 
 ## 7. WPT: waypoint gates
 
-INI text with one `[Waypoints]` section, found only in Enduro archives:
+INI text with one `[Waypoints]` section, found only in Baja and Enduro archives:
 
 ```ini
 [Waypoints]
