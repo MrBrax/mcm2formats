@@ -1,0 +1,42 @@
+site_name: MCM2 file formats
+site_description: Motocross Madness 2 file formats and an online track viewer.
+site_url: https://mrbrax.github.io/mcm2formats/
+repo_url: https://github.com/MrBrax/mcm2formats
+repo_name: MrBrax/mcm2formats
+theme:
+  name: material
+  font: false
+  icon:
+    logo: material/motorbike
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: black
+      accent: orange
+      toggle: { icon: material/weather-night, name: Switch to dark mode }
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: black
+      accent: amber
+      toggle: { icon: material/weather-sunny, name: Switch to light mode }
+  features:
+    - content.code.copy
+    - navigation.top
+markdown_extensions:
+  - attr_list
+  - tables
+  - toc: { permalink: true }
+  - pymdownx.highlight
+  - pymdownx.superfences
+validation:
+  links:
+    anchors: warn
+nav:
+  - Home: index.md
+  - Track viewer: viewer/index.html
+  - ENV (tracks): ENV_FORMAT.md
+  - TRN (terrain): TRN_FORMAT.md
+  - Textures: TEXTURE_FORMAT.md
+  - Models: MODEL_FORMAT.md
+  - Animation: ANIMATION_FORMAT.md
+  - Skies: SKY_FORMAT.md
