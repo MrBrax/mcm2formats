@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCM2 track viewer</title>
+<meta name="description" content="View Motocross Madness 2 tracks in the browser and download them as meshes.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="canvas" aria-label="3D view of the track"></canvas>
+
+<main id="welcome">
+  <a class="back" href="../">Format documentation</a>
+  <h1>Motocross Madness 2 track viewer</h1>
+  <p>Open the tracks from your own copy of the game, look around them, and download them as meshes.</p>
+  <div class="actions">
+    <button id="pick-folder" class="primary">Choose game folder</button>
+    <button id="pick-env">Open an .ENV file</button>
+  </div>
+  <p class="note">The game folder holds the models, skies and trees. An .ENV file by itself only has the terrain, routes and tree positions. You can also drop files or folders anywhere on this page.</p>
+  <p class="note">Your browser may call this an upload, but the files are only read on this computer.</p>
+  <div id="welcome-tracks"></div>
+  <p id="welcome-saved" class="note" hidden>Game files are saved in this browser for next time (up to 440 MB). <button id="forget-2" class="link">Remove them</button></p>
+</main>
+
+<button id="panel-toggle" aria-expanded="true" aria-controls="panel">Panel</button>
+<aside id="panel">
+  <header>
+    <h1 id="title"></h1>
+    <p id="subtitle"></p>
+  </header>
+
+  <section>
+    <select id="tracks" aria-label="Track" hidden></select>
+    <div class="row"><button id="pick-env-2">Open .ENV</button><button id="pick-folder-2">Game folder</button></div>
+    <p id="needs-game" class="notice" hidden>Showing the terrain only. Choose your game folder to add models, trees and the sky.</p>
+    <details id="missing" hidden><summary></summary><ul></ul></details>
+  </section>
+
+  <section>
+    <h2>View</h2>
+    <div class="switch"><button id="mode-game" aria-pressed="true">In game</button><button id="mode-overview" aria-pressed="false">Overview</button></div>
+    <label id="fog-row"><input type="checkbox" id="fog" checked> Fog and view distance</label>
+    <label><input type="checkbox" id="motion" checked> Animation</label>
+    <label><input type="checkbox" data-layer="terrain" checked> Terrain</label>
+    <label><input type="checkbox" data-layer="models" checked> Models <span id="count-models"></span></label>
+    <label><input type="checkbox" data-layer="trees" checked> Trees <span id="count-trees"></span></label>
+    <label><input type="checkbox" data-layer="routes"> Race routes <span id="count-routes"></span></label>
+    <label id="sky-row"><input type="checkbox" data-layer="sky" checked> Sky</label>
+  </section>
+
+  <section id="selection" hidden>
+    <h2>Selected model</h2>
+    <p><strong id="selection-name"></strong> <span id="selection-info"></span></p>
+    <div class="row"><button id="selection-glb">Download GLB</button><button id="selection-obj">Download OBJ</button></div>
+  </section>
+
+  <section>
+    <h2>Export</h2>
+    <label class="field">Format <select id="format">
+      <option value="glb">GLB (Blender, game engines)</option>
+      <option value="obj">OBJ with textures (.zip)</option>
+      <option value="png">Heightmap (16-bit PNG)</option>
+    </select></label>
+    <div id="export-parts">
+      <label><input type="checkbox" data-export="terrain" checked> Terrain</label>
+      <label><input type="checkbox" data-export="models" checked> Models</label>
+      <label id="export-trees"><input type="checkbox" data-export="trees"> Trees <span>large file</span></label>
+      <label class="field">Terrain detail <select id="step"><option value="1">Full</option><option value="2">Half</option><option value="4">Quarter</option></select></label>
+      <label class="field">Units <select id="units"><option value="metres">Metres</option><option value="feet">Game units (feet)</option></select></label>
+    </div>
+    <p id="export-height" class="note" hidden>One pixel per terrain point, north at the top. Black is the lowest point and white is the highest.</p>
+    <button id="export" class="primary">Download track</button>
+  </section>
+
+  <footer>
+    <p>Drag to look, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move, <kbd>Q</kbd><kbd>E</kbd> for height, <kbd>Shift</kbd> for speed. Click a model to select it.</p>
+    <p id="game-missing">No game files loaded.</p>
+    <p id="game-ready" hidden>Game files are saved in this browser. <button id="forget" class="link">Remove them</button></p>
+    <p><a href="../">Format documentation</a></p>
+  </footer>
+</aside>
+
+<p id="status" role="status" hidden></p>
+<div id="drop-hint">Drop to open</div>
+<input type="file" id="folder" webkitdirectory hidden>
+<input type="file" id="env" accept=".env,.ENV,.res,.RES,.tex,.TEX" multiple hidden>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

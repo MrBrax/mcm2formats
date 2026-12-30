@@ -1,0 +1,439 @@
+// Draws a scene with three.js.
+//
+// The game blended colours directly as stored, so colour management is off and lighting,
+// detail and fog all work on the stored values.
+import * as THREE from "../vendor/three/three.module.js";
+import { CHUNK, gridIndices, gridVertices } from "./terrain-mesh.js";
+import { poseOf } from "./pose.js";
+
+THREE.ColorManagement.enabled = false;
+
+const EYE = 7;              // camera height at the start line, roughly a standing rider
+const TREE_MODEL_RANGE = 300; // beyond this, trees are drawn as the game's billboards
+const NO_FOG = 1e9;
+
+const FOG_GLSL = `
+uniform vec3 fogColor; uniform float fogNear, fogFar;
+vec3 withFog(vec3 c, float depth) { return mix(c, fogColor, clamp((depth - fogNear) / (fogFar - fogNear), 0.0, 1.0)); }`;
+
+const TERRAIN_VERTEX = `
+varying vec2 vUv; varying vec2 vDetail; varying float vDepth;
+uniform float detailRepeat;
+void main() {
+  vUv = uv; vDetail = position.xz / detailRepeat;
+  vec4 p = viewMatrix * modelMatrix * vec4(position, 1.0);
+  vDepth = -p.z; gl_Position = projectionMatrix * p;
+}`;
+const TERRAIN_FRAGMENT = `
+varying vec2 vUv; varying vec2 vDetail; varying float vDepth;
+uniform sampler2D map, detail; uniform float detailAmount;
+${FOG_GLSL}
+void main() {
+  vec4 noise = texture2D(detail, vDetail);
+  vec3 c = mix(texture2D(map, vUv).rgb, noise.rgb, noise.a * detailAmount);
+  gl_FragColor = vec4(withFog(c, vDepth), 1.0);
+}`;
+
+const MODEL_VERTEX = `
+varying vec2 vUv; varying vec3 vLight; varying float vDepth;
+uniform vec3 ambient, sun, sunDirection; uniform float lit;
+#ifdef OBJECTS
+attribute float objectIndex; uniform mat4 objects[OBJECTS];
+#endif
+void main() {
+  vUv = uv;
+  mat4 m = modelMatrix;
+  #ifdef USE_INSTANCING
+  m = m * instanceMatrix;
+  #endif
+  #ifdef OBJECTS
+  m = m * objects[int(objectIndex)];
+  #endif
+  vec3 n = mat3(m) * normal;
+  float len = length(n);
+  float facing = len > 0.0 ? max(dot(n / len, sunDirection), 0.0) : 0.0;
+  vLight = lit > 0.5 ? min(ambient + sun * facing, 1.0) : vec3(1.0);
+  vec4 p = viewMatrix * m * vec4(position, 1.0);
+  vDepth = -p.z; gl_Position = projectionMatrix * p;
+}`;
+const BILLBOARD_VERTEX = `
+varying vec2 vUv; varying vec3 vLight; varying float vDepth;
+uniform vec3 ambient, sun, sunDirection;
+void main() {
+  vUv = uv;
+  vec3 base = instanceMatrix[3].xyz;
+  vec3 toward = normalize(vec3(cameraPosition.x - base.x, 0.0, cameraPosition.z - base.z) + vec3(1e-5, 0.0, 0.0));
+  vec3 side = vec3(toward.z, 0.0, -toward.x);
+  vec3 w = base + side * position.x * instanceMatrix[0].x + vec3(0.0, position.y * instanceMatrix[1].y, 0.0);
+  vLight = min(ambient + sun * max(dot(toward, sunDirection), 0.0), 1.0);
+  vec4 p = viewMatrix * vec4(w, 1.0);
+  vDepth = -p.z; gl_Position = projectionMatrix * p;
+}`;
+const MODEL_FRAGMENT = `
+varying vec2 vUv; varying vec3 vLight; varying float vDepth;
+uniform sampler2D map; uniform float cutoff;
+${FOG_GLSL}
+void main() {
+  vec4 c = texture2D(map, vUv);
+  if (c.a < cutoff) discard;
+  gl_FragColor = vec4(withFog(c.rgb * vLight, vDepth), c.a);
+}`;
+
+export class View {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.renderer.autoClear = false;
+    this.camera = new THREE.PerspectiveCamera(65, 1, 1, 30000);
+    this.skyCamera = new THREE.PerspectiveCamera(65, 1, 0.1, 10);
+    this.scene = new THREE.Scene();
+    this.skyScene = new THREE.Scene();
+    this.layers = {};
+    this.white = this.#texture({ width: 1, height: 1, rgba: new Uint8Array([255, 255, 255, 255]) });
+    this.shared = {
+      fogColor: { value: new THREE.Color() }, fogNear: { value: NO_FOG }, fogFar: { value: NO_FOG * 2 },
+      ambient: { value: new THREE.Vector3(1, 1, 1) }, sun: { value: new THREE.Vector3() }, sunDirection: { value: new THREE.Vector3(0, 1, 0) },
+      detail: { value: null }, detailAmount: { value: 1 }, detailRepeat: { value: 36 },
+    };
+    this.gameFog = true;
+    this.playing = true;
+    this.clock = 0;
+    new ResizeObserver(() => this.#resize()).observe(canvas);
+    this.#resize();
+    requestAnimationFrame(this.#frame);
+  }
+
+  // ---- Building ------------------------------------------------------------------------
+
+  load(data) {
+    this.#dispose();
+    this.data = data;
+    const s = this.shared;
+    s.fogColor.value.setRGB(...(data.fog?.color ?? [0, 0, 0]));
+    s.ambient.value.set(...data.lights.ambient);
+    s.sun.value.set(...data.lights.sun);
+    s.sunDirection.value.set(...data.lights.sunDirection);
+    s.detail.value = data.detail ? this.#texture(data.detail, { repeat: true }) : this.white;
+    s.detailAmount.value = data.detail ? 1 : 0;
+    s.detailRepeat.value = data.detail?.repeat ?? 36;
+    this.textures = new Map();
+
+    this.layers = {};
+    for (const name of ["terrain", "models", "trees", "routes"]) this.scene.add((this.layers[name] = new THREE.Group()));
+    this.#buildTerrain(data.terrain);
+    this.#buildModels(data);
+    this.#buildTrees(data.trees);
+    this.#buildRoutes(data.routes);
+    this.#buildSky(data.sky);
+    this.setFog(this.gameFog);
+  }
+
+  #texture(image, { repeat = false, edges = false } = {}) {
+    const t = new THREE.DataTexture(image.rgba, image.width, image.height);
+    t.magFilter = THREE.LinearFilter;
+    t.minFilter = edges ? THREE.LinearFilter : THREE.LinearMipmapLinearFilter;
+    t.generateMipmaps = !edges;
+    t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+    t.anisotropy = edges ? 1 : 8;
+    t.needsUpdate = true;
+    return t;
+  }
+
+  #modelTexture(key) {
+    if (!this.textures.has(key)) {
+      const image = this.data.textures[key];
+      this.textures.set(key, image ? this.#texture(image, { repeat: true }) : this.white);
+    }
+    return this.textures.get(key);
+  }
+
+  #material(key, { lit = true, objects = 0, tree = false, billboard = false } = {}) {
+    const s = this.shared, alpha = this.data.textures[key]?.alpha ?? "opaque", blend = alpha === "blend" && !tree;
+    return new THREE.ShaderMaterial({
+      vertexShader: billboard ? BILLBOARD_VERTEX : MODEL_VERTEX, fragmentShader: MODEL_FRAGMENT,
+      defines: objects ? { OBJECTS: objects } : {},
+      uniforms: {
+        fogColor: s.fogColor, fogNear: s.fogNear, fogFar: s.fogFar, ambient: s.ambient, sun: s.sun, sunDirection: s.sunDirection,
+        map: { value: this.#modelTexture(key) }, lit: { value: lit ? 1 : 0 }, cutoff: { value: blend ? 0.02 : 0.5 },
+        ...(objects && { objects: { value: Array.from({ length: objects }, () => new THREE.Matrix4()) } }),
+      },
+      transparent: blend, depthWrite: !blend, side: tree ? THREE.DoubleSide : THREE.FrontSide,
+    });
+  }
+
+  #buildTerrain(t) {
+    const index = new THREE.BufferAttribute(gridIndices(CHUNK), 1), s = this.shared;
+    const materials = t.images.map((image) => new THREE.ShaderMaterial({
+      vertexShader: TERRAIN_VERTEX, fragmentShader: TERRAIN_FRAGMENT,
+      uniforms: { fogColor: s.fogColor, fogNear: s.fogNear, fogFar: s.fogFar, detail: s.detail, detailAmount: s.detailAmount, detailRepeat: s.detailRepeat, map: { value: this.#texture(image) } },
+    }));
+    for (const tile of t.tiles) for (let z = 0; z < 256; z += CHUNK) for (let x = 0; x < 256; x += CHUNK) {
+      const v = gridVertices(t, tile.x * 256 + x, tile.z * 256 + z, CHUNK);
+      const g = new THREE.BufferGeometry();
+      g.setIndex(index);
+      g.setAttribute("position", new THREE.BufferAttribute(v.positions, 3));
+      g.setAttribute("uv", new THREE.BufferAttribute(v.uvs, 2));
+      this.layers.terrain.add(new THREE.Mesh(g, materials[tile.image]));
+    }
+  }
+
+  #geometry(surface, positions = surface.positions) {
+    const g = new THREE.BufferGeometry();
+    g.setIndex(new THREE.BufferAttribute(surface.indices, 1));
+    g.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    g.setAttribute("normal", new THREE.BufferAttribute(surface.normals, 3));
+    g.setAttribute("uv", new THREE.BufferAttribute(surface.uvs, 2));
+    return g;
+  }
+
+  #buildModels(data) {
+    const groups = new Map();
+    for (const i of data.instances) {
+      const key = `${i.model}|${i.lit}`;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(i);
+    }
+    const m = new THREE.Matrix4();
+    for (const list of groups.values()) {
+      const { model, lit } = list[0];
+      for (const surface of data.models[model].surfaces) {
+        const mesh = new THREE.InstancedMesh(this.#geometry(surface), this.#material(surface.texture, { lit }), list.length);
+        list.forEach((i, n) => mesh.setMatrixAt(n, m.fromArray(i.matrix)));
+        mesh.userData.model = model;
+        this.layers.models.add(mesh);
+      }
+    }
+    this.animated = data.animated.map((item) => {
+      const model = data.models[item.model], group = new THREE.Group();
+      group.matrixAutoUpdate = false;
+      for (const surface of model.surfaces) {
+        const g = this.#geometry(surface, item.motion ? surface.local : surface.positions);
+        if (item.motion) g.setAttribute("objectIndex", new THREE.BufferAttribute(Float32Array.from(surface.objectOf), 1));
+        const mesh = new THREE.Mesh(g, this.#material(surface.texture, { lit: item.lit, objects: item.motion ? model.objects.length : 0 }));
+        mesh.frustumCulled = !item.motion;
+        mesh.userData.model = item.model;
+        group.add(mesh);
+      }
+      this.layers.models.add(group);
+      return { item, group };
+    });
+  }
+
+  #buildTrees(trees) {
+    this.trees = [];
+    for (const type of trees?.types ?? []) {
+      const count = type.trees.length / 5;
+      if (!count) continue;
+      const make = (geometry, material) => {
+        const mesh = new THREE.InstancedMesh(geometry, material, count);
+        mesh.frustumCulled = false;
+        mesh.count = 0;
+        this.layers.trees.add(mesh);
+        return mesh;
+      };
+      const near = type.surfaces
+        ? type.surfaces.map((s) => make(this.#geometry(s), this.#material(s.texture, { tree: true })))
+        : [make(new THREE.ConeGeometry(0.5, 1, 6).translate(0, 0.5, 0), this.#material("", { tree: true }))];
+      let far = [];
+      if (type.billboard) {
+        const b = type.billboard, [u0, u1, v0, v1] = b.uv, g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.BufferAttribute(new Float32Array([b.left, 0, 0, b.right, 0, 0, b.right, 1, 0, b.left, 1, 0]), 3));
+        g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array([u0, v0, u1, v0, u1, v1, u0, v1]), 2));
+        g.setIndex([0, 1, 2, 0, 2, 3]);
+        far = [make(g, this.#material(b.texture, { tree: true, billboard: true }))];
+      }
+      if (!type.surfaces) near[0].material.uniforms.map.value = this.#placeholder ??= this.#texture({ width: 1, height: 1, rgba: new Uint8Array([70, 104, 58, 255]) });
+      this.trees.push({ data: type.trees, near, far });
+    }
+    this.treeView = null;
+  }
+  #placeholder;
+
+  // Picks which trees to draw, and in which form, whenever the camera has moved.
+  #updateTrees() {
+    const e = this.camera.matrixWorld.elements, px = e[12], py = e[13], pz = e[14], dx = -e[8], dy = -e[9], dz = -e[10];
+    const limit = this.gameFog && this.data.fog ? this.data.fog.far + 40 : Infinity, last = this.treeView;
+    if (last && Math.hypot(px - last[0], py - last[1], pz - last[2]) < 2 && dx * last[3] + dy * last[4] + dz * last[5] > 0.9995 && last[6] === limit) return;
+    this.treeView = [px, py, pz, dx, dy, dz, limit];
+    for (const { data, near, far } of this.trees) {
+      const a = near[0].instanceMatrix.array, b = far[0]?.instanceMatrix.array;
+      let n = 0, f = 0;
+      for (let i = 0; i < data.length; i += 5) {
+        const x = data[i] - px, y = data[i + 1] - py, z = data[i + 2] - pz, d = Math.hypot(x, y, z);
+        if (d > limit || x * dx + y * dy + z * dz < -80) continue;
+        const close = d < TREE_MODEL_RANGE || !b, out = close ? a : b, o = (close ? n++ : f++) * 16;
+        out[o] = data[i + 3]; out[o + 1] = out[o + 2] = out[o + 3] = out[o + 4] = 0;
+        out[o + 5] = data[i + 4]; out[o + 6] = out[o + 7] = out[o + 8] = out[o + 9] = 0;
+        out[o + 10] = data[i + 3]; out[o + 11] = 0;
+        out[o + 12] = data[i]; out[o + 13] = data[i + 1]; out[o + 14] = data[i + 2]; out[o + 15] = 1;
+      }
+      const apply = (mesh, count, source) => {
+        mesh.count = count;
+        if (mesh.instanceMatrix.array !== source) mesh.instanceMatrix.array.set(source.subarray(0, count * 16));
+        mesh.instanceMatrix.clearUpdateRanges();
+        mesh.instanceMatrix.addUpdateRange(0, count * 16);
+        mesh.instanceMatrix.needsUpdate = count > 0;
+      };
+      for (const mesh of near) apply(mesh, n, a);
+      for (const mesh of far) apply(mesh, f, b);
+    }
+  }
+
+  #buildRoutes(routes) {
+    const colors = [0xffb000, 0x35c4ff, 0xff5fa2];
+    routes.forEach((route, n) => {
+      const color = colors[n % colors.length], group = new THREE.Group();
+      const line = (points, opacity) => group.add(new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(points.map((p) => new THREE.Vector3(...p))),
+        new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity })));
+      for (const l of route.lines) { line(l.center, 1); if (l.left.some((p, i) => p[0] !== l.center[i][0])) { line(l.left, 0.6); line(l.right, 0.6); } }
+      const material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false });
+      for (const gate of route.gates) {
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(40, 16).translate(0, 8, 0), material);
+        mesh.position.set(...gate.position);
+        mesh.rotation.y = Math.atan2(gate.look[0], gate.look[2]);
+        group.add(mesh);
+      }
+      group.name = route.name;
+      this.layers.routes.add(group);
+    });
+  }
+
+  // Five quads around the camera. The sides only cover the upper half; below the horizon the
+  // average colour of their lowest row is used.
+  #buildSky(sky) {
+    this.sky = Boolean(sky);
+    if (!sky) return;
+    const side = (corner) => {
+      const p = [], uv = [];
+      for (const [u, y] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { p.push(...corner(u, y)); uv.push(u, 1 - y); }
+      return [p, uv, [0, 1, 2, 0, 2, 3]];
+    };
+    const low = [0, 0, 0];
+    let pixels = 0;
+    for (const name of ["north", "south", "east", "west"]) {
+      const { width, height, rgba } = sky[name];
+      for (let i = width * (height - 1) * 4; i < width * height * 4; i += 4, pixels++) for (let c = 0; c < 3; c++) low[c] += rgba[i + c];
+    }
+    this.belowSky = new THREE.Color(...low.map((v) => v / pixels / 255));
+    // North is -Z here. Corners are given for u = 0..1 as seen from inside.
+    const faces = {
+      north: side((u, y) => [u * 2 - 1, y, -1]), south: side((u, y) => [1 - u * 2, y, 1]),
+      east: side((u, y) => [1, y, u * 2 - 1]), west: side((u, y) => [-1, y, 1 - u * 2]),
+      top: [[-1, 1, 1, 1, 1, 1, 1, 1, -1, -1, 1, -1], [0, 0, 1, 0, 1, 1, 0, 1], [0, 1, 2, 0, 2, 3]],
+    };
+    for (const [name, [p, uv, idx]] of Object.entries(faces)) {
+      if (!sky[name]) continue;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
+      g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+      g.setIndex(idx);
+      this.skyScene.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: this.#texture(sky[name], { edges: true }), side: THREE.DoubleSide, depthTest: false, depthWrite: false })));
+    }
+  }
+
+  #dispose() {
+    this.select(null);
+    for (const scene of [this.scene, this.skyScene]) {
+      scene.traverse((o) => {
+        o.geometry?.dispose();
+        if (o.isInstancedMesh) o.dispose();
+        if (o.material) { for (const u of Object.values(o.material.uniforms ?? {})) if (u.value?.isTexture && u.value !== this.white) u.value.dispose(); o.material.map?.dispose(); o.material.dispose(); }
+      });
+      scene.clear();
+    }
+  }
+
+  // ---- Options and camera ----------------------------------------------------------------
+
+  show(layer, visible) { if (this.layers[layer]) this.layers[layer].visible = visible; if (layer === "sky") this.skyHidden = !visible; }
+
+  setFog(on) {
+    this.gameFog = on;
+    if (!this.data) return;
+    on &&= Boolean(this.data.fog);
+    this.shared.fogNear.value = on ? this.data.fog.near : NO_FOG;
+    this.shared.fogFar.value = on ? this.data.fog.far : NO_FOG * 2;
+    this.camera.far = on ? this.data.fog.far + 60 : 30000;
+    this.camera.updateProjectionMatrix();
+  }
+
+  goToStart() {
+    const { position: p, look } = this.data.start;
+    this.camera.position.set(p[0] - look[0] * 25, p[1] + EYE + 4, p[2] - look[2] * 25);
+    this.camera.position.y = Math.max(this.camera.position.y, this.groundBelow() + EYE);
+    this.camera.lookAt(p[0] + look[0] * 40, p[1] + EYE, p[2] + look[2] * 40);
+  }
+
+  goToOverview() {
+    const t = this.data.terrain, x = t.sizeX / 2, z = -t.sizeZ / 2, d = Math.max(t.sizeX, t.sizeZ) * 0.32;
+    this.camera.position.set(x, d * 0.8, z + d);
+    this.camera.lookAt(x, 0, z);
+  }
+
+  groundBelow() {
+    const t = this.data.terrain, p = this.camera.position;
+    const x = Math.round(p.x / t.scale), z = Math.round(-p.z / t.scale);
+    return x < 0 || z < 0 || x >= t.columns || z >= t.rows ? -Infinity : t.heights[z * t.columns + x];
+  }
+
+  // Finds the model under a point given in canvas pixels.
+  pick(x, y) {
+    if (!this.data || !this.layers.models.visible) return null;
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2((x / this.canvas.clientWidth) * 2 - 1, 1 - (y / this.canvas.clientHeight) * 2), this.camera);
+    const ground = this.layers.terrain.visible ? ray.intersectObjects(this.layers.terrain.children)[0]?.distance ?? Infinity : Infinity;
+    const hit = ray.intersectObjects(this.layers.models.children).find((h) => h.object.userData.model);
+    return hit && hit.distance < ground ? { model: hit.object.userData.model, object: hit.object, instance: hit.instanceId } : null;
+  }
+
+  select(hit) {
+    if (this.marker) { this.scene.remove(this.marker); this.marker.geometry.dispose(); this.marker = null; }
+    if (!hit) return;
+    const box = new THREE.Box3();
+    for (const s of this.data.models[hit.model].surfaces) box.union(new THREE.Box3().setFromArray(s.positions));
+    const size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
+    this.marker = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(size.x, size.y, size.z).translate(center.x, center.y, center.z)), new THREE.LineBasicMaterial({ color: 0xffb000 }));
+    this.marker.matrixAutoUpdate = false;
+    this.marker.follow = () => {
+      if (hit.object.isInstancedMesh) hit.object.getMatrixAt(hit.instance, this.marker.matrix);
+      else this.marker.matrix.copy(hit.object.matrixWorld);
+    };
+    this.marker.follow();
+    this.scene.add(this.marker);
+  }
+
+  #resize() {
+    const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1;
+    this.renderer.setSize(w, h, false);
+    for (const c of [this.camera, this.skyCamera]) { c.aspect = w / h; c.updateProjectionMatrix(); }
+  }
+
+  #frame = (now) => {
+    requestAnimationFrame(this.#frame);
+    const dt = Math.min((now - (this.last ?? now)) / 1000, 0.1);
+    this.last = now;
+    if (!this.data) return;
+    this.onFrame?.(dt);
+    if (this.playing) this.clock += dt;
+    if (this.layers.models.visible) for (const { item, group } of this.animated) {
+      const pose = poseOf(this.data, item, this.clock);
+      group.matrix.fromArray(pose.matrix);
+      group.matrixWorldNeedsUpdate = true;
+      if (item.motion) for (const mesh of group.children) mesh.material.uniforms.objects.value.forEach((m, i) => m.fromArray(pose.objects[i]));
+    }
+    this.camera.updateMatrixWorld();
+    if (this.trees.length && this.layers.trees.visible) this.#updateTrees();
+    this.marker?.follow();
+    const sky = this.sky && !this.skyHidden;
+    this.renderer.setClearColor(sky ? this.belowSky : this.shared.fogColor.value);
+    this.renderer.clear();
+    if (sky) {
+      this.skyCamera.quaternion.copy(this.camera.quaternion);
+      this.renderer.render(this.skyScene, this.skyCamera);
+    }
+    this.renderer.render(this.scene, this.camera);
+  };
+}

@@ -1,0 +1,391 @@
+// Puts a track together from its ENV file and, when available, the game's own archives.
+//
+// The game uses a left-handed world (X east, Y up, Z north). Everything returned from here
+// is right-handed with Y up, so north is -Z: positions have Z negated and triangles are
+// wound the other way. That suits both three.js and glTF.
+import { Rs2Archive } from "./formats/rs2.js";
+import { Ini } from "./formats/ini.js";
+import { parseTrn, buildTerrain, tileTexture, TILE_CELLS } from "./formats/trn.js";
+import { parseEsb } from "./formats/esb.js";
+import { parseCub } from "./formats/cub.js";
+import { parseModel } from "./formats/model.js";
+import { parseMcf, parseMot, parseVue } from "./formats/motion.js";
+import { parseTdf, parseWpt } from "./formats/route.js";
+import { decodeTexture } from "./formats/texture.js";
+
+// Archives the viewer reads. Audio, bikes, fonts and engine data are not needed.
+export const GAME_ARCHIVES = ["ECO.RES", "GLOBAL.RES", "MODELS.RES", "MODELTGA.RES", "OBJECTS.RES", "PROCVUE.RES", "SKIES.RES"];
+export const isGameArchive = (name) => GAME_ARCHIVES.includes(name.toUpperCase()) || /\.tex$/i.test(name);
+
+// Fog and view distance from the game: the far plane is 256 + 512 * visibility, where the
+// highest detail setting gives a visibility of 1, and the default haziness is 0.5.
+const FOG = { near: 320, far: 768 };
+const DETAIL_CELLS = 12; // terrain cells covered by one repeat of the detail texture
+
+export class Library {
+  constructor() { this.archives = new Map(); }
+  add(name, bytes) { this.archives.set(name.toUpperCase(), new Rs2Archive(name, bytes)); }
+  get complete() { return GAME_ARCHIVES.every((n) => this.archives.has(n)); }
+
+  // Stadium archives reuse the same file names, so they are only searched when a scene asks
+  // for them by name.
+  find(name, extra = []) {
+    const listed = extra.map((n) => this.archives.get(n.toUpperCase())).filter(Boolean);
+    const shared = [...this.archives].filter(([n]) => !n.endsWith(".TEX")).map(([, a]) => a);
+    for (const archive of [...listed, ...shared]) if (archive.has(name)) return { archive, name };
+    return null;
+  }
+  read(name, extra) {
+    const hit = this.find(name, extra);
+    return hit && hit.archive.read(name);
+  }
+}
+
+export function buildScene(library, envName, envBytes, progress = () => {}) {
+  const env = new Rs2Archive(envName, envBytes);
+  const only = (ext) => { const n = env.names(ext)[0]; return n ? env.read(n) : null; };
+  const scnBytes = only("scn"), trnBytes = only("trn");
+  if (!scnBytes || !trnBytes) throw new Error(`${envName} has no scene or terrain file`);
+  const scn = new Ini(scnBytes);
+  const ctx = {
+    library, env, scn,
+    extra: listSections(scn, "ResourceFiles"),
+    textures: {}, models: {}, missing: new Set(),
+  };
+
+  progress("Reading terrain");
+  const terrain = readTerrain(ctx, parseTrn(trnBytes));
+  ctx.terrain = terrain;
+  progress("Reading models");
+  const instances = readStaticModels(ctx);
+  const animated = readAnimations(ctx);
+  progress("Reading trees");
+  const trees = readTrees(ctx, only("esb"));
+  progress("Reading sky and routes");
+
+  return {
+    name: envName.replace(/\.[^.]*$/, ""),
+    title: scn.get("SceneInfo", "SceneName"),
+    eventType: scn.get("SceneInfo", "EventType"),
+    files: env.names(),
+    terrain, instances, animated, trees,
+    models: ctx.models,
+    textures: ctx.textures,
+    sky: readSky(ctx),
+    detail: readDetail(ctx),
+    lights: readLights(scn),
+    // The game only creates fog together with a sky, so stadiums have neither.
+    fog: scn.get("Environment", "CubeFile") ? { color: color(scn, "Fog"), ...FOG } : null,
+    start: readStart(ctx),
+    routes: readRoutes(ctx),
+    hasGameFiles: library.archives.size > 0,
+    missing: [...ctx.missing].sort(),
+  };
+}
+
+function listSections(scn, name) {
+  return [...(scn.section(name)?.keys ?? [])].filter(([k]) => /^resourcefile\d+$/.test(k)).map(([, v]) => v);
+}
+
+const color = (scn, section, key = "ColorRGB", fallback = [255, 255, 255]) => scn.vec3(section, key, fallback).map((v) => v / 255);
+
+// ---- Terrain ---------------------------------------------------------------------------
+
+function readTerrain(ctx, trn) {
+  const { scn } = ctx;
+  const t = buildTerrain(trn, scn.num("Environment", "TerrainWidth"), scn.num("Environment", "TerrainBreadth"));
+  // Outer tiles repeat the same textures, so tiles share images.
+  const images = [], byKey = new Map(), cache = new Map();
+  const tiles = t.tiles.map((tile) => {
+    const key = tile.textures.join();
+    if (!byKey.has(key)) { byKey.set(key, images.length); images.push(tileTexture(trn, tile, cache)); }
+    return { x: tile.x, z: tile.z, image: byKey.get(key) };
+  });
+  return {
+    width: t.width, breadth: t.breadth, scale: t.scale, columns: t.w, rows: t.h,
+    sizeX: t.width * TILE_CELLS * t.scale, sizeZ: t.breadth * TILE_CELLS * t.scale,
+    heights: t.heights, normals: t.normals, zones: t.zones, tiles, images,
+  };
+}
+
+// Height at a position given in the game's axes, on the triangles that are drawn.
+export function heightAt(t, x, z) {
+  const fx = Math.min(Math.max(x / t.scale, 0), t.columns - 1.001), fz = Math.min(Math.max(z / t.scale, 0), t.rows - 1.001);
+  const ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, i = iz * t.columns + ix;
+  const a = t.heights[i], b = t.heights[i + 1], c = t.heights[i + t.columns], d = t.heights[i + t.columns + 1];
+  if (((ix + iz) & 1) === 0) return u > v ? a + (b - a) * u + (d - b) * v : a + (d - c) * u + (c - a) * v;
+  return u + v < 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
+}
+
+function readDetail(ctx) {
+  const name = ctx.scn.get("Environment", "DetailTextureMapName", "graynoise.tga");
+  const image = readImage(ctx, name);
+  return image && { ...image, repeat: DETAIL_CELLS * ctx.terrain.scale };
+}
+
+// ---- Textures --------------------------------------------------------------------------
+
+function readImage(ctx, name) {
+  const hit = ctx.library.find(name, ctx.extra);
+  if (!hit) return null;
+  return decodeTexture(hit.archive.read(name), (palette) => hit.archive.read(palette));
+}
+
+function addTexture(ctx, name) {
+  const key = name.toLowerCase();
+  if (!key || key in ctx.textures) return key;
+  const image = readImage(ctx, name);
+  if (!image) {
+    if (ctx.library.archives.size) ctx.missing.add(name);
+    ctx.textures[key] = null;
+    return key;
+  }
+  ctx.textures[key] = { name, ...image, alpha: applyColorKey(image) };
+  return key;
+}
+
+// Pure magenta means "see through". Returns "opaque", "mask" or "blend".
+function applyColorKey({ width, height, rgba }) {
+  let keyed = 0, soft = 0;
+  for (let i = 0; i < rgba.length; i += 4) {
+    if (rgba[i] === 255 && rgba[i + 1] === 0 && rgba[i + 2] === 255) { rgba[i + 3] = 0; keyed++; }
+    else if (rgba[i + 3] < 255) soft++;
+  }
+  if (keyed) spreadColors(width, height, rgba);
+  return soft ? "blend" : keyed ? "mask" : "opaque";
+}
+
+// Gives see-through pixels the colour of their neighbours, so that filtering does not pull
+// magenta into the edges.
+function spreadColors(width, height, rgba) {
+  const known = new Uint8Array(width * height);
+  for (let i = 0; i < known.length; i++) known[i] = rgba[i * 4 + 3] ? 1 : 0;
+  for (let pass = 1; pass <= 4; pass++) {
+    for (let y = 0, i = 0; y < height; y++) for (let x = 0; x < width; x++, i++) {
+      if (known[i]) continue;
+      let r = 0, g = 0, b = 0, n = 0;
+      for (const j of [x > 0 ? i - 1 : -1, x < width - 1 ? i + 1 : -1, y > 0 ? i - width : -1, y < height - 1 ? i + width : -1]) {
+        if (j < 0 || !known[j] || known[j] > pass) continue;
+        r += rgba[j * 4]; g += rgba[j * 4 + 1]; b += rgba[j * 4 + 2]; n++;
+      }
+      if (n) { rgba[i * 4] = r / n; rgba[i * 4 + 1] = g / n; rgba[i * 4 + 2] = b / n; known[i] = pass + 1; }
+    }
+  }
+  for (let i = 0; i < known.length; i++) if (!known[i]) rgba[i * 4] = rgba[i * 4 + 1] = rgba[i * 4 + 2] = 0;
+}
+
+// ---- Models ----------------------------------------------------------------------------
+
+const flipZ = (src) => { const out = new Float32Array(src); for (let i = 2; i < out.length; i += 3) out[i] = -out[i]; return out; };
+const flipWinding = (src) => { const out = new src.constructor(src); for (let i = 0; i < out.length; i += 3) { out[i + 1] = src[i + 2]; out[i + 2] = src[i + 1]; } return out; };
+
+// Scenes name models .slt, but the game ships most of them compiled as .slb.
+function addModel(ctx, name) {
+  const base = name.replace(/\.[^.]*$/, ""), key = base.toLowerCase();
+  if (key in ctx.models) return ctx.models[key] && key;
+  const file = [name, base + ".slb", base + ".slt"].find((n) => ctx.library.find(n, ctx.extra));
+  if (!file) {
+    if (ctx.library.archives.size) ctx.missing.add(name);
+    ctx.models[key] = null;
+    return null;
+  }
+  const model = parseModel(file, ctx.library.read(file, ctx.extra));
+  ctx.models[key] = {
+    name: base,
+    objects: model.objects,
+    surfaces: model.surfaces.map((s) => {
+      const objectOf = new Uint8Array(s.count);
+      s.spans.forEach((p, i) => objectOf.fill(p.object, p.start, s.spans[i + 1]?.start ?? s.count));
+      return {
+        texture: addTexture(ctx, model.materials[s.material] ?? ""), objectOf,
+        positions: flipZ(s.positions), local: flipZ(s.local), normals: flipZ(s.normals),
+        uvs: s.uvs, indices: flipWinding(s.indices),
+      };
+    }),
+  };
+  return key;
+}
+
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = (a) => { const l = Math.hypot(...a); return l > 0 ? a.map((v) => v / l) : null; };
+
+// Column-major matrix for an object facing `look`, mirrored into right-handed space.
+export function placement(position, look, up, scale = 1) {
+  const z = unit(look ?? [0, 0, 1]) ?? [0, 0, 1];
+  const x = unit(cross(unit(up ?? [0, 1, 0]) ?? [0, 1, 0], z)) ?? [1, 0, 0];
+  const y = cross(z, x);
+  return [
+    x[0] * scale, x[1] * scale, -x[2] * scale, 0,
+    y[0] * scale, y[1] * scale, -y[2] * scale, 0,
+    -z[0] * scale, -z[1] * scale, z[2] * scale, 0,
+    position[0], position[1], -position[2], 1,
+  ];
+}
+
+function readStaticModels(ctx) {
+  const { scn } = ctx, out = [];
+  for (let i = 1; i <= scn.num("StaticModels", "NumberOfStaticModels"); i++) {
+    const s = `Model${i}`, name = scn.get(s, "SLT");
+    if (!name) continue;
+    const model = addModel(ctx, name);
+    if (!model) continue;
+    out.push({ model, lit: scn.bool(s, "UseLighting", true), matrix: placement(scn.vec3(s, "Position", [0, 0, 0]), scn.vec3(s, "LookVector"), scn.vec3(s, "UpVector"), scn.num(s, "Scale", 1)) });
+  }
+  return out;
+}
+
+function readAnimations(ctx) {
+  const { scn, library } = ctx, out = [];
+  for (let i = 1; i <= scn.num("Animations", "NumberOfAnimations"); i++) {
+    const s = `Animation${i}`;
+    const mcfName = scn.get(s, "MCF");
+    let name = scn.get(s, "SLT"), motion = null;
+    if (mcfName) {
+      const bytes = library.read(mcfName, ctx.extra);
+      if (!bytes) { if (library.archives.size) ctx.missing.add(mcfName); continue; }
+      const mcf = parseMcf(bytes);
+      name = mcf.model;
+      const wanted = scn.get(s, "MotionToPlay1").toLowerCase();
+      const chosen = mcf.motions.find((m) => m.name.toLowerCase() === wanted) ?? mcf.motions[0];
+      const mot = chosen && library.read(chosen.file, ctx.extra);
+      if (mot) motion = { ...parseMot(mot), fps: chosen.fps };
+      else if (chosen) ctx.missing.add(chosen.file);
+    }
+    const model = name && addModel(ctx, name);
+    if (!model) continue;
+    const position = scn.vec3(s, "Position") ?? scn.vec3(s, "Offset") ?? [0, 0, 0];
+    out.push({
+      model, motion, lit: scn.bool(s, "UseLighting", true),
+      matrix: placement(position, scn.vec3(s, "LookVector"), scn.vec3(s, "UpVector"), scn.num(s, "Scale", 1)),
+      path: readPath(ctx, s),
+    });
+  }
+  return out;
+}
+
+function readPath(ctx, s) {
+  const name = ctx.scn.get(s, "VUE");
+  if (!name) return null;
+  const bytes = ctx.library.read(name, ctx.extra);
+  if (!bytes) { if (ctx.library.archives.size) ctx.missing.add(name); return null; }
+  const keys = parseVue(bytes);
+  if (keys.length < 2) return null;
+  return {
+    fps: ctx.scn.num(s, "FPS", 15), lag: ctx.scn.num(s, "LagDistance"),
+    frames: keys.map((k) => k.frame),
+    points: keys.map((k) => [k.east, k.up === 0 ? null : k.up, k.north]),
+  };
+}
+
+// ---- Trees -----------------------------------------------------------------------------
+
+function readTrees(ctx, bytes) {
+  if (!bytes) return null;
+  const esb = parseEsb(bytes), t = ctx.terrain;
+  const unitSize = Math.max(t.sizeX, t.sizeZ) / 65535;
+  const slots = new Map();
+  const types = [];
+  esb.types.forEach((v, slot) => {
+    slots.set(slot, types.length);
+    types.push({ name: v.name, height: v.meanHeight, radius: v.meanRadius, surfaces: treeSurfaces(ctx, v), billboard: billboard(ctx, v), trees: [] });
+  });
+  for (const tree of esb.trees) {
+    const v = esb.types[tree.type];
+    types[slots.get(tree.type)].trees.push(
+      tree.x * unitSize, tree.y * unitSize, -tree.z * unitSize,
+      vary(v.meanRadius, v.minRadius, v.maxRadius, tree.b), vary(v.meanHeight, v.minHeight, v.maxHeight, tree.a));
+  }
+  for (const type of types) type.trees = new Float32Array(type.trees); // x, y, z, radius, height
+  return { types, count: esb.trees.length };
+}
+
+// The game's own formula. Stored values stay below 128, so trees never exceed the mean.
+const vary = (mean, min, max, v) => (v < 128 ? mean - ((mean - min) * v) / 128 : mean + ((max - mean) * (255 - v)) / 128);
+
+// Tree models scaled to a height and radius of one.
+function treeSurfaces(ctx, v) {
+  const key = addModel(ctx, v.name + ".slt");
+  if (!key) return null;
+  const model = ctx.models[key];
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const s of model.surfaces) for (let i = 0; i < s.positions.length; i += 3) {
+    minX = Math.min(minX, s.positions[i]); maxX = Math.max(maxX, s.positions[i]);
+    minY = Math.min(minY, s.positions[i + 1]); maxY = Math.max(maxY, s.positions[i + 1]);
+  }
+  const sx = 2 / (maxX - minX), sy = 1 / (maxY - minY);
+  return model.surfaces.map((s) => {
+    const positions = new Float32Array(s.positions), normals = new Float32Array(s.normals);
+    for (let i = 0; i < positions.length; i += 3) {
+      positions[i] *= sx; positions[i + 1] *= sy; positions[i + 2] *= sx;
+      // "Planar" lighting points each normal straight out from the trunk. Vertices that face
+      // down only get ambient light, which a zero normal gives.
+      const down = v.planarLighting ? normals[i + 1] < 0 : normals[i + 1] <= -0.95;
+      let n = v.planarLighting ? [positions[i], 0, positions[i + 2]] : [normals[i], normals[i + 1], normals[i + 2]];
+      n = down ? [0, 0, 0] : unit(n) ?? [0, 0, 0];
+      normals.set(n, i);
+    }
+    return { texture: s.texture, positions, normals, uvs: s.uvs, indices: s.indices };
+  });
+}
+
+function billboard(ctx, v) {
+  const texture = addTexture(ctx, v.billboard);
+  if (!ctx.textures[texture]) return null;
+  const width = v.uRight - v.uLeft;
+  return {
+    texture, left: ((v.uLeft - v.uCenter) / width) * 2, right: ((v.uRight - v.uCenter) / width) * 2,
+    uv: [v.uLeft, v.uRight, v.vBottom, v.vTop],
+  };
+}
+
+// ---- Everything else -------------------------------------------------------------------
+
+function readSky(ctx) {
+  const name = ctx.scn.get("Environment", "CubeFile");
+  if (!name) return null;
+  const bytes = ctx.library.read(name, ctx.extra);
+  if (!bytes) { if (ctx.library.archives.size) ctx.missing.add(name); return null; }
+  return parseCub(bytes);
+}
+
+function readLights(scn) {
+  const lights = { ambient: [0, 0, 0], sun: [0, 0, 0], sunDirection: [0, 1, 0] };
+  for (let i = 1; i <= scn.num("Lights", "NumberOfLights"); i++) {
+    const s = `Light${i}`, type = scn.get(s, "Type").toLowerCase();
+    if (type === "ambient") lights.ambient = color(scn, s);
+    else if (scn.bool(s, "EmitsLight", true)) {
+      const from = scn.vec3(s, "Position", [-2000, 4000, 1252]), to = scn.vec3(s, "TargetPosition", [0, 0, 0]);
+      lights.sun = color(scn, s);
+      lights.sunDirection = unit([from[0] - to[0], from[1] - to[1], -(from[2] - to[2])]) ?? [0, 1, 0];
+    }
+  }
+  return lights;
+}
+
+function readRoutes(ctx) {
+  const { env, terrain } = ctx;
+  const ground = (x, z, lift = 1.5) => [x, heightAt(terrain, x, z) + lift, -z];
+  const names = [...new Set(["tdf", "wpt"].flatMap((e) => env.names(e)).map((n) => n.replace(/\.[^.]*$/, "")))].sort();
+  return names.map((name) => ({
+    name,
+    lines: env.has(name + ".tdf") ? parseTdf(env.read(name + ".tdf")).filter((s) => s.center.length > 1).map((s) => ({
+      center: s.center.map((p) => ground(p[0], p[2])),
+      left: s.left.map((p) => ground(p[0], p[2])),
+      right: s.right.map((p) => ground(p[0], p[2])),
+    })) : [],
+    gates: env.has(name + ".wpt") ? parseWpt(env.read(name + ".wpt")).map((g) => ({ position: ground(g.x, g.z, 0), look: [g.lookX, 0, -g.lookZ] })) : [],
+  }));
+}
+
+// Where the camera starts: on the first route, looking along it, or the scene's own start.
+function readStart(ctx) {
+  const { scn, terrain } = ctx;
+  let position = scn.vec3("SceneInfo", "DefaultStartPosition", [terrain.sizeX / 2, 0, terrain.sizeZ / 2]);
+  let look = scn.vec3("SceneInfo", "DefaultStartDirection", [0, 0, 1]);
+  const route = ctx.env.names("tdf").sort()[0];
+  const line = route && parseTdf(ctx.env.read(route)).find((s) => s.center.length > 1)?.center;
+  if (line) { position = line[0]; look = [line[1][0] - line[0][0], 0, line[1][2] - line[0][2]]; }
+  const l = unit([look[0], 0, look[2]]) ?? [0, 0, 1];
+  return { position: [position[0], heightAt(terrain, position[0], position[2]), -position[2]], look: [l[0], 0, -l[2]] };
+}
