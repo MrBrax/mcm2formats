@@ -23,6 +23,7 @@ export const isGameArchive = (name) => GAME_ARCHIVES.includes(name.toUpperCase()
 // Fog and view distance from the game: the far plane is 256 + 512 * visibility, where the
 // highest detail setting gives a visibility of 1, and the default haziness is 0.5.
 const FOG = { near: 320, far: 768 };
+const START_DISTANCE = 12; // how far the camera starts behind the start line
 const DETAIL_CELLS = 12; // terrain cells covered by one repeat of the detail texture
 
 export class Library {
@@ -62,6 +63,7 @@ export function buildScene(library, envName, envBytes, progress = () => {}) {
   progress("Reading models");
   const instances = readStaticModels(ctx);
   const animated = readAnimations(ctx);
+  placeRaceObjects(ctx, instances, animated);
   progress("Reading trees");
   const esbBytes = only("esb"), esb = esbBytes && parseEsb(esbBytes);
   const trees = esb && readTrees(ctx, esb);
@@ -192,7 +194,7 @@ function addModel(ctx, name) {
   const model = parseModel(file, ctx.read(file));
   ctx.models[key] = {
     name: base,
-    objects: model.objects,
+    objects: model.objects, materials: model.materials,
     surfaces: model.surfaces.map((s) => {
       const objectOf = new Uint8Array(s.count);
       s.spans.forEach((p, i) => objectOf.fill(p.object, p.start, s.spans[i + 1]?.start ?? s.count));
@@ -236,28 +238,27 @@ function readStaticModels(ctx) {
   return out;
 }
 
+// A model and one of its motions, or null.
+function readMotion(ctx, file, wanted, { plays = true, blends = true } = {}) {
+  const bytes = ctx.read(file);
+  if (!bytes) { if (ctx.library.archives.size) ctx.missing.add(file); return null; }
+  const mcf = parseMcf(bytes), model = mcf.model && addModel(ctx, mcf.model);
+  if (!model) return null;
+  const chosen = mcf.motions.find((m) => m.name.toLowerCase() === wanted.toLowerCase()) ?? mcf.motions[0];
+  const mot = chosen && ctx.read(chosen.file);
+  if (chosen && !mot) ctx.missing.add(chosen.file);
+  return { model, motion: mot ? { ...parseMot(mot), fps: chosen.fps, loops: chosen.loops, plays, blends } : null };
+}
+
 function readAnimations(ctx) {
-  const { scn, library } = ctx, out = [];
+  const { scn } = ctx, out = [];
   for (let i = 1; i <= scn.num("Animations", "NumberOfAnimations"); i++) {
     const s = `Animation${i}`;
-    const mcfName = scn.get(s, "MCF");
-    let name = scn.get(s, "SLT"), motion = null;
-    if (mcfName) {
-      const bytes = ctx.read(mcfName);
-      if (!bytes) { if (library.archives.size) ctx.missing.add(mcfName); continue; }
-      const mcf = parseMcf(bytes);
-      name = mcf.model;
-      const wanted = scn.get(s, "MotionToPlay1").toLowerCase();
-      const chosen = mcf.motions.find((m) => m.name.toLowerCase() === wanted) ?? mcf.motions[0];
-      const mot = chosen && ctx.read(chosen.file);
-      if (mot) motion = {
-        ...parseMot(mot), fps: chosen.fps, loops: chosen.loops,
-        // The race starts motions with AutomaticSequence=F. Until then they wait on the first frame.
-        plays: scn.bool(s, "AutomaticSequence", true), blends: scn.bool(s, "UseBlendedKeys", true),
-      };
-      else if (chosen) ctx.missing.add(chosen.file);
-    }
-    const model = name && addModel(ctx, name);
+    const mcfName = scn.get(s, "MCF"), name = scn.get(s, "SLT");
+    const { model, motion } = (mcfName ? readMotion(ctx, mcfName, scn.get(s, "MotionToPlay1"), {
+      // The race starts motions with AutomaticSequence=F. Until then they wait on the first frame.
+      plays: scn.bool(s, "AutomaticSequence", true), blends: scn.bool(s, "UseBlendedKeys", true),
+    }) : { model: name && addModel(ctx, name), motion: null }) ?? {};
     if (!model) continue;
     const position = scn.vec3(s, "Position") ?? scn.vec3(s, "Offset") ?? [0, 0, 0];
     out.push({
@@ -267,6 +268,47 @@ function readAnimations(ctx) {
     });
   }
   return out;
+}
+
+// National and Supercross routes have a start and a finish line. The game puts the start gate
+// and the man with the board at the start itself, wherever the scene has them, and builds an
+// arch and the girl with the flag at the finish. All offsets come from its code.
+function placeRaceObjects(ctx, instances, animated) {
+  const route = ctx.env.names("tdf").sort()[0];
+  if (!route) return;
+  const { start, finish } = parseTdf(ctx.env.read(route));
+  // `right` and `ahead` of a line, `lift` above the ground there.
+  const at = ({ position: [x, , z], direction: [dx, , dz] }, right, ahead) => [x + dz * right + dx * ahead, z - dx * right + dz * ahead];
+  const onGround = ([x, z], lift = 0) => [x, heightAt(ctx.terrain, x, z) + lift, z];
+  if (start) {
+    const { direction } = start, move = (model, position, look) => {
+      const item = animated.find((i) => i.motion && i.model === model);
+      if (item) item.matrix = placement(position, look);
+    };
+    move("startgate", onGround(at(start, 0, 0)), direction);
+    move("30secman", onGround(at(start, 0, 15)), direction.map((v) => -v));
+  }
+  if (!finish || !ctx.library.archives.size) return;
+  const { direction } = finish, arch = addModel(ctx, "MetalArch.slt");
+  if (!arch) return;
+  let half = 0;
+  for (const s of ctx.models[arch].surfaces) for (let i = 0; i < s.positions.length; i += 3) half = Math.max(half, Math.abs(s.positions[i]));
+  const size = (finish.width / (half * 2)) * 1.111, stand = at(finish, 9.2 * size, -1.8 * size), ground = onGround(stand)[1];
+  const add = (model, position, scale = 1) => instances.push({ model, lit: true, collides: true, matrix: placement(position, direction).map((v, i) => (i < 12 ? v * scale : v)) });
+  add(arch, onGround(at(finish, 0, 0)), size);
+  const box = addModel(ctx, "GirlBox.slt"), [x, z] = at(finish, 9.2 * size - 1.22, -1.8 * size + 1.2);
+  if (box) add(box, [x, ground + 4, z]);
+  const girl = readMotion(ctx, "FlagGirl.mcf", "Stand");
+  if (girl) animated.push({ ...girl, model: withWhiteFlag(ctx, girl.model), file: "FlagGirl.mcf", lit: true, collides: false, matrix: placement([stand[0], ground + 8, stand[1]], direction), path: null });
+}
+
+// The flag girl's second material is the chequered flag and her third the white one, which the
+// game puts in its place during the race.
+function withWhiteFlag(ctx, key) {
+  const model = ctx.models[key], copy = key + "|white";
+  const [, chequered, white] = model.materials.map((m) => addTexture(ctx, m));
+  ctx.models[copy] = { ...model, surfaces: model.surfaces.map((s) => (s.texture === chequered ? { ...s, texture: white } : s)) };
+  return copy;
 }
 
 // Tyres in the order of the game's list. Scenes say how many of them turn.
@@ -285,7 +327,7 @@ function readPath(ctx, s, model) {
   let radius = 0; // of the first tyre, for all of them
   for (const { local, objectOf } of surfaces) objectOf.forEach((o, i) => { if (o === tires[0]) radius = Math.max(radius, local[i * 3 + 1]); });
   return {
-    file: name.toLowerCase(), keys, track: null, fps: scn.num(s, "FPS", 15), lag, radius, tires: radius > 0 ? tires : [],
+    file: name.toLowerCase(), keys, track: null, fps: scn.num(s, "FPS", 30), lag, radius, tires: radius > 0 ? tires : [],
     body: objects[find("body")]?.translation ?? [0, 0, 0], offset: scn.vec3(s, "Offset", [0, 0, 0]),
     // Front wheels steer unless the scene says otherwise, or something is being towed.
     wheelbase: scn.bool(s, "FrontWheelsTurn", lag === 0) ? tires.map((i) => objects[i].translation[2]).filter((z) => z > 0).pop() ?? 0 : 0,
@@ -397,7 +439,7 @@ function readRoutes(ctx) {
   const names = [...new Set(["tdf", "wpt"].flatMap((e) => env.names(e)).map((n) => n.replace(/\.[^.]*$/, "")))].sort();
   return names.map((name) => ({
     name,
-    lines: env.has(name + ".tdf") ? parseTdf(env.read(name + ".tdf")).filter((s) => s.center.length > 1).map((s) => ({
+    lines: env.has(name + ".tdf") ? parseTdf(env.read(name + ".tdf")).sections.filter((s) => s.center.length > 1).map((s) => ({
       center: s.center.map((p) => ground(p[0], p[2])),
       left: s.left.map((p) => ground(p[0], p[2])),
       right: s.right.map((p) => ground(p[0], p[2])),
@@ -406,14 +448,16 @@ function readRoutes(ctx) {
   }));
 }
 
-// Where the camera starts: on the first route, looking along it, or the scene's own start.
+// Where the camera starts: at the start line, on the first route, or the scene's own start.
 function readStart(ctx) {
   const { scn, terrain } = ctx;
   let position = scn.vec3("SceneInfo", "DefaultStartPosition", [terrain.sizeX / 2, 0, terrain.sizeZ / 2]);
   let look = scn.vec3("SceneInfo", "DefaultStartDirection", [0, 0, 1]);
   const route = ctx.env.names("tdf").sort()[0];
-  const line = route && parseTdf(ctx.env.read(route)).find((s) => s.center.length > 1)?.center;
-  if (line) { position = line[0]; look = [line[1][0] - line[0][0], 0, line[1][2] - line[0][2]]; }
+  const { sections, start } = route ? parseTdf(ctx.env.read(route)) : { sections: [] };
+  const line = sections.find((s) => s.center.length > 1)?.center;
+  if (start) { look = start.direction; position = start.position.map((v, i) => v - look[i] * START_DISTANCE); }
+  else if (line) { position = line[0]; look = [line[1][0] - line[0][0], 0, line[1][2] - line[0][2]]; }
   const l = unit([look[0], 0, look[2]]) ?? [0, 0, 1];
   return { position: [position[0], heightAt(terrain, position[0], position[2]), -position[2]], look: [l[0], 0, -l[2]] };
 }

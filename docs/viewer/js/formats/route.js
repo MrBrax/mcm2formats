@@ -2,14 +2,17 @@
 import { Reader } from "./bytes.js";
 import { Ini } from "./ini.js";
 
-const PAYLOAD = { 1: 4, 6: 4, 7: 4, 8: 0, 12: 4, 13: 4, 14: 8, 15: 40, 16: 40 };
+const PAYLOAD = { 1: 4, 6: 4, 7: 4, 12: 4, 13: 4, 14: 8 };
 
-// Returns one entry per section, with points in world units.
+// Returns { sections, start, finish } in world units. The start and finish lines are
+// { position, direction, width }, or null.
 export function parseTdf(bytes) {
   const r = new Reader(bytes);
   let scale = 1, offsetX = 0, offsetZ = 0;
   const sections = [];
+  let start = null, finish = null;
   const point = () => { const [x, y, z] = r.vec3(); return [x * scale + offsetX, y * scale, z * scale + offsetZ]; };
+  const line = () => { const position = point(), direction = r.vec3(); r.skip(12); return { position, direction, width: r.f32() * scale }; };
   while (r.remaining) {
     const tag = r.u8();
     const section = sections[sections.length - 1];
@@ -20,9 +23,11 @@ export function parseTdf(bytes) {
     else if (tag === 9) section.center.push(point());
     else if (tag === 10) section.left.push(point());
     else if (tag === 11) section.right.push(point());
+    else if (tag === 15) start = line();
+    else if (tag === 16) finish = line();
     else r.skip(PAYLOAD[tag] ?? 0); // the game ignores bytes that are not a known tag
   }
-  return sections;
+  return { sections, start, finish };
 }
 
 export function parseWpt(bytes) {

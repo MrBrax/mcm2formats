@@ -26,7 +26,7 @@ export function buildCollision({ scn, models, instances, animated, esb, hasColli
   const fixed = !hasCollisionFiles ? [] : instances
     .filter((i) => i.collides && i.model + ".seg" !== stadium && models[i.model].objects.length === 1)
     .map((i) => ({ shape: shape(i.model, i.model, false), matrix: i.matrix }));
-  const moving = animated.map((i) => (hasCollisionFiles ? shape(i.model, baseName(i.file).toLowerCase(), Boolean(i.motion)) : null));
+  const moving = animated.map((i) => (hasCollisionFiles && i.collides !== false ? shape(i.model, baseName(i.file).toLowerCase(), Boolean(i.motion)) : null));
   return {
     shapes, fixed, moving, walls: walls(scn, stadium && find(stadium)),
     trees: (esb?.types ?? []).filter(Boolean).map((t) => t.collision.map(mirrorShape)),

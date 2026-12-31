@@ -268,7 +268,7 @@ A sequence of records, each a `u8` tag followed by a fixed-size payload.
 | `0x03` | `f32`    | Z offset                                                   |
 | `0x04` | `f32`    | Scale                                                      |
 | `0x05` | `u32`    | Start of a section, with its index from 0                  |
-| `0x06` | `u8[4]`  | Unknown, usually 1                                         |
+| `0x06` | `u8[4]`  | Flags. The game keeps the first byte and sets its bit 0    |
 | `0x07` | `f32`    | Section length. Not always filled in                       |
 | `0x08` | –        | Start of a point                                           |
 | `0x09` | `f32[3]` | Centre of the track                                        |
@@ -277,8 +277,8 @@ A sequence of records, each a `u8` tag followed by a fixed-size payload.
 | `0x0C` | `f32`    | Approximate distance to the next point, 0 on the last      |
 | `0x0D` | `u32`    | Number of links that follow                                |
 | `0x0E` | `u32[2]` | Link: its index, and the section that comes next           |
-| `0x0F` | `f32[10]`| Position, direction, 4 values. National and Supercross only|
-| `0x10` | `f32[10]`| Position, direction, 4 values. National and Supercross only|
+| `0x0F` | `f32[10]`| Start line: position, direction, half its width as a sideways vector, width. National and Supercross only |
+| `0x10` | `f32[10]`| Finish line, with the same fields                          |
 
 The game ignores any other tag and goes on with the next byte. This matters: 14 of the 15
 Baja routes contain stray zero bytes around `0x06` and `0x07`.
@@ -294,7 +294,28 @@ world z = z * scale + Z offset
   loop. One has three and two have one.
 - **Edges.** On Enduro tracks the centre and both edges are the same, so the route has no
   width.
+- **Lines.** The position, sideways vector and width are scaled, and the position gets the
+  offsets. The direction does not.
 - **Height.** Y is 0 on National and Supercross routes. Take the height from the terrain.
+
+### 6.1 Objects at the start and finish
+
+On National and Supercross tracks, the game puts these on the lines from its own code. The
+offsets are to the right of the line's direction and ahead along it, in feet. Heights are
+above the terrain at that point.
+
+| Object          | Position                                      | Looks    |
+|-----------------|-----------------------------------------------|----------|
+| `StartGate`     | On the start line. Supercross only            | Ahead    |
+| `30SecMan`      | 15 ahead of the start line                    | Back     |
+| `MetalArch.slt` | On the finish line, scaled by `s = width / width of the model * 1.111` | Ahead |
+| `FlagGirl.mcf`  | `9.2 s` right, `1.8 s` back, 8 up             | Ahead    |
+| `GirlBox.slt`   | `9.2 s - 1.22` right, `1.8 s - 1.2` back. 4 above the terrain under the girl | Ahead |
+
+The first two are animations in the scene, whose position there is a dummy (`2071, 60.7,
+2066` on nearly every track). The other three are not in the scene at all. The girl holds the white
+flag: the game swaps her second material for the third. The people are only there in a race.
+`StartGateScale` in the scene is read, but no use of it was found.
 
 ## 7. WPT: waypoint gates
 

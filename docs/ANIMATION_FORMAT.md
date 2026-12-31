@@ -89,7 +89,7 @@ east, Y north, Z up**. The rotation is not used.
 |-------------------|---------|------------------------------------------------------------|
 | `AnimationType`   |         | `Procedural` for models on a path                          |
 | `VUE`             |         | The path                                                   |
-| `FPS`             | 15      | Frames per second                                          |
+| `FPS`             | 30      | Frames per second                                          |
 | `LagDistance`     | 0       | Distance behind, for trailers and carriages                |
 | `FrontWheelsTurn` | `T`, or `F` with a `LagDistance` | Whether the front wheels steer    |
 | `NumberOfTires`   | 4       | How many of the tyres above turn, in that order            |

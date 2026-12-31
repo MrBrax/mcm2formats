@@ -30,7 +30,7 @@ partCount times (once for type 0):
     node tree                   with 22-byte leaves
   u32  hasSecondTree
   if hasSecondTree:
-    node tree                   with 12-byte leaves, meaning unknown
+    node tree                   with 12-byte leaves
 ```
 
 A tree node starts with an `f32`:
@@ -45,7 +45,10 @@ f32  normal[3]                  dot(normal, vertex) + d = 0
 u16  a, b, c                    index into the vertices
 ```
 
-To get the mesh, walk the tree and collect the triangles.
+In the second tree a leaf is an `f32[3]`, the position of one of the vertices. All 5,250 leaves in
+the game's files match a vertex.
+
+To get the mesh, walk the first tree and collect the triangles.
 
 Type 0 vertices are in assembled model space. In type 1, each part is in the space of its own
 object and moves with it. `object` 0 is the model itself. From 1 it counts the
