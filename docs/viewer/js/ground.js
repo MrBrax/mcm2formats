@@ -24,9 +24,11 @@ export function normalAt(t, x, z) {
 
 const CELL = 32;
 
-// Surfaces of placed models that something can stand on, sorted into squares.
+// Surfaces of placed models that something can stand on, sorted into squares. Those less level than
+// `minLevel` are left out: 0 is upright and 1 is flat.
 export class ModelGround {
-  constructor({ shapes, fixed }) {
+  constructor({ shapes, fixed }, minLevel = 1e-4) {
+    this.minLevel = minLevel;
     this.cells = new Map();
     for (const { shape, matrix: m } of fixed) for (const { positions: p, indices } of shapes[shape]) {
       const world = new Float32Array(p.length);
@@ -42,7 +44,7 @@ export class ModelGround {
   #add(w, a, b, c) {
     const e = [w[b] - w[a], w[b + 1] - w[a + 1], w[b + 2] - w[a + 2]], f = [w[c] - w[a], w[c + 1] - w[a + 1], w[c + 2] - w[a + 2]];
     const n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = Math.hypot(...n);
-    if (!(Math.abs(n[1]) > l * 1e-4)) return; // upright, or no surface at all
+    if (!(Math.abs(n[1]) > l * this.minLevel)) return; // upright, or no surface at all
     const up = Math.sign(n[1]) / l, triangle = { x: w[a], y: w[a + 1], z: w[a + 2], e, f, area: n[1], normal: n.map((v) => v * up) };
     const from = (k) => Math.floor(Math.min(w[a + k], w[b + k], w[c + k]) / CELL), to = (k) => Math.floor(Math.max(w[a + k], w[b + k], w[c + k]) / CELL);
     for (let z = from(2); z <= to(2); z++) for (let x = from(0); x <= to(0); x++) {

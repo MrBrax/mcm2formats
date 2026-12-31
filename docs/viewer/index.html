@@ -20,6 +20,7 @@
   </div>
   <p class="note">The game folder holds the models, skies and trees. An .ENV file by itself only has the terrain, routes and tree positions. You can also drop files or folders anywhere on this page.</p>
   <p class="note">Your browser may call this an upload, but the files are only read on this computer.</p>
+  <p class="note files-missing" hidden></p>
   <div id="welcome-tracks"></div>
   <p id="welcome-saved" class="note" hidden>Game files are saved in this browser for next time (up to 440 MB). <button id="forget-2" class="link">Remove them</button></p>
 </main>
@@ -35,6 +36,7 @@
     <select id="tracks" aria-label="Track" hidden></select>
     <div class="row"><button id="pick-env-2">Open .ENV</button><button id="pick-folder-2">Game folder</button></div>
     <p id="needs-game" class="notice" hidden>Showing the terrain only. Choose your game folder to add models, trees and the sky.</p>
+    <p class="notice files-missing" hidden></p>
     <details id="missing" hidden><summary></summary><ul></ul></details>
   </section>
 

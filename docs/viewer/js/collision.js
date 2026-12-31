@@ -13,7 +13,7 @@ const mirrorWinding = (indices) => indices.map((_, i) => indices[i % 3 === 0 ? i
 //   moving  one shape key for each entry of `animated`
 //   trees   the shapes of each tree type, or null where the model's own triangles are used
 //   walls   stadium outline as one shape, or null
-// `find` gives the bytes of a file or null.
+// `find` gives the bytes of a file or null. Without collision files, `fixed` uses the drawn models.
 export function buildCollision({ scn, models, instances, animated, esb, hasCollisionFiles, find }) {
   const shapes = {};
   const shape = (model, file, perObject) => {
@@ -23,7 +23,7 @@ export function buildCollision({ scn, models, instances, animated, esb, hasColli
   };
 
   const stadium = scn.get("Stadium", "FileName").toLowerCase();
-  const fixed = !hasCollisionFiles ? [] : instances
+  const fixed = instances
     .filter((i) => i.collides && i.model + ".seg" !== stadium && models[i.model].objects.length === 1)
     .map((i) => ({ shape: shape(i.model, i.model, false), matrix: i.matrix }));
   const moving = animated.map((i) => (hasCollisionFiles && i.collides !== false ? shape(i.model, baseName(i.file).toLowerCase(), Boolean(i.motion)) : null));

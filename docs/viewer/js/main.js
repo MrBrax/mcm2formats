@@ -24,7 +24,7 @@ const call = (job, args, progress) => new Promise((resolve, reject) => {
 
 // ---- State -------------------------------------------------------------------------------
 
-let view = null, data = null, currentFile = null, hasGame = false;
+let view = null, data = null, currentFile = null, hasGame = false, missingArchives = [];
 const tracks = new Map(); // "GROUP/NAME" -> File
 
 function status(text, kind = "") {
@@ -63,7 +63,8 @@ async function openTrack(file) {
 }
 
 async function addGameFiles(files, save = true) {
-  const { failed } = await call("addArchives", { files });
+  const { failed, missing } = await call("addArchives", { files });
+  missingArchives = missing;
   const good = files.filter((f) => !failed.some((x) => x.startsWith(f.name + ":")));
   if (good.length) { hasGame = true; if (save) await saveArchives(good).catch((e) => console.warn("Game files were not saved for next time:", e)); }
   showGameState();
@@ -138,6 +139,11 @@ function showGameState() {
   $("game-missing").hidden = hasGame;
   $("game-ready").hidden = !hasGame;
   $("welcome-saved").hidden = !hasGame;
+  // Files saved by an older version of this page can lack some that are used now.
+  for (const note of document.querySelectorAll(".files-missing")) {
+    note.hidden = !hasGame || !missingArchives.length;
+    note.textContent = `Choose your game folder again to add ${missingArchives.join(", ")}.`;
+  }
 }
 
 function collisionCount({ collision: c, trees }) {

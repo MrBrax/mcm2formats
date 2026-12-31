@@ -29,7 +29,7 @@ const DETAIL_CELLS = 12; // terrain cells covered by one repeat of the detail te
 export class Library {
   constructor() { this.archives = new Map(); }
   add(name, bytes) { this.archives.set(name.toUpperCase(), new Rs2Archive(name, bytes)); }
-  get complete() { return GAME_ARCHIVES.every((n) => this.archives.has(n)); }
+  get missing() { return GAME_ARCHIVES.filter((n) => !this.archives.has(n)); }
 
   // Player-made tracks carry their own models, textures and skies. The track's archive comes
   // first because the game lets the archive it loaded last replace files with the same name.
@@ -71,6 +71,8 @@ export function buildScene(library, envName, envBytes, progress = () => {}) {
     scn, instances, animated, esb, models: ctx.models, find: ctx.read, hasCollisionFiles: library.archives.has(COLLISION_ARCHIVE),
   });
   followPaths(ctx, animated, collision);
+  // Drawn models are good enough to drive on, but the overlay should only show what the game uses.
+  if (collision.incomplete) { collision.fixed = []; collision.shapes = {}; }
   progress("Reading sky and routes");
 
   return {
@@ -338,7 +340,8 @@ function readPath(ctx, s, model) {
 function followPaths(ctx, animated, collision) {
   const tracks = new Map(), paths = animated.map((i) => i.path).filter(Boolean);
   if (!paths.length) return;
-  const models = new ModelGround(collision);
+  // Drawn models have details, such as the sides of rails, that collision files leave out.
+  const models = collision.incomplete ? new ModelGround(collision, 0.7) : new ModelGround(collision);
   for (const path of paths) {
     if (!tracks.has(path.file)) tracks.set(path.file, samplePath(path.keys, ctx.terrain, models));
     path.track = tracks.get(path.file);

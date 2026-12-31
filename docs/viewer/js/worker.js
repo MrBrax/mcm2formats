@@ -13,7 +13,7 @@ const jobs = {
     for (const { name, file } of files) {
       try { library.add(name, await bytesOf(file)); } catch (e) { failed.push(`${name}: ${e.message}`); }
     }
-    return { complete: library.complete, count: library.archives.size, failed };
+    return { missing: library.missing, failed };
   },
   async forget() { library.archives.clear(); return {}; },
   async open({ file }, progress) { return (scene = buildScene(library, file.name, await bytesOf(file), progress)); },
