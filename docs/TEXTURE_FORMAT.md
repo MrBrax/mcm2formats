@@ -55,6 +55,10 @@ levels = size / 4 - 1
 end[i] = position of value i + value i
 ```
 
+For example, in a 256×256 texture of NAT01:
+
+![The table starts with its size, 40, and then nine values. Value 0 is at position 4 and is 38, so the 1×1 level ends at 42. Value 1 is at position 8 and is 42, so the 2×2 level ends at 50.](img/texture-mipmaps.svg)
+
 A level is raw if its stored length equals its decoded length, and compressed otherwise.
 
 **Raw, mipmaps.** Not seen in any file, so the layout is unknown.

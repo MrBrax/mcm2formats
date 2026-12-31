@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 330" width="720" height="330" role="img" font-family="system-ui, 'Segoe UI', Roboto, sans-serif" font-size="13" fill="#28231d">
+  <title>A vehicle stands on what is within 5 ft of it</title>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.5L8 4L0 7.5z" fill="#28231d"/></marker><marker id="b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.5L8 4L0 7.5z" fill="#2b6a99"/></marker></defs>
+  <rect width="720" height="330" rx="8" fill="#fbf8f2"/>
+  <path d="M0,176 H150 C190,176 200,280 250,284 H470 C520,280 530,176 570,176 H720 V322 a8,8 0 0 1 -8,8 H8 a8,8 0 0 1 -8,-8z" fill="#c99a63"/>
+  <path d="M130,170 H590 V178 H130z" fill="#6b4a2b"/>
+  <rect x="246" y="178" width="8" height="106" fill="#6b4a2b"/>
+  <rect x="356" y="178" width="8" height="106" fill="#6b4a2b"/>
+  <rect x="466" y="178" width="8" height="106" fill="#6b4a2b"/>
+  <path d="M200,170 L240,62 H480 L520,170" fill="none" stroke="#6b4a2b" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M240,62 L280,170 L320,62" fill="none" stroke="#6b4a2b" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M320,62 L360,170 L400,62" fill="none" stroke="#6b4a2b" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M400,62 L440,170 L480,62" fill="none" stroke="#6b4a2b" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M43,170 v-10 h9 l7,-10 h20 l8,10 h10 v10z" fill="#d9480f"/>
+  <circle cx="55" cy="171" r="5" fill="#28231d"/>
+  <circle cx="86" cy="171" r="5" fill="#28231d"/>
+  <path d="M273,164 v-10 h9 l7,-10 h20 l8,10 h10 v10z" fill="#d9480f"/>
+  <circle cx="285" cy="165" r="5" fill="#28231d"/>
+  <circle cx="316" cy="165" r="5" fill="#28231d"/>
+  <line x1="346" y1="140" x2="346" y2="200" stroke="#2b6a99" stroke-width="2" marker-end="url(#b)" marker-start="url(#b)"/>
+  <line x1="338" y1="170" x2="354" y2="170" stroke="#2b6a99" stroke-width="2"/>
+  <text x="336" y="201" text-anchor="end" fill="#2b6a99" font-weight="600">5 ft up</text>
+  <text x="336" y="218" text-anchor="end" fill="#2b6a99" font-weight="600">or down</text>
+  <text x="360" y="40" text-anchor="middle">Top of the bridge: out of reach, ignored</text>
+  <line x1="360" y1="45" x2="360" y2="58" stroke="#28231d" stroke-width="1.2" marker-end="url(#a)"/>
+  <text x="360" y="308" text-anchor="middle">Ground below: lower than the deck, not used</text>
+  <text x="610" y="150" font-weight="600">Deck: used</text>
+  <line x1="606" y1="146" x2="560" y2="167" stroke="#28231d" stroke-width="1.2" marker-end="url(#a)"/>
+</svg>

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" width="720" height="300" role="img" font-family="system-ui, 'Segoe UI', Roboto, sans-serif" font-size="13" fill="#28231d">
+  <title>Billboards line up with the camera, and are lit at three points</title>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.5L8 4L0 7.5z" fill="#28231d"/></marker><marker id="m" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.5L8 4L0 7.5z" fill="#6d6458"/></marker></defs>
+  <rect width="720" height="300" rx="8" fill="#fbf8f2"/>
+  <text x="180" y="30" text-anchor="middle" font-weight="600">All face the same way</text>
+  <path d="M167,248 h26 v-16 h-26z M173,232 l-5,-10 h24 l-5,10z" fill="#28231d"/>
+  <line x1="38" y1="120" x2="82" y2="120" stroke="#d9480f" stroke-width="4"/>
+  <circle cx="60" cy="120" r="4" fill="#6b4a2b"/>
+  <line x1="60" y1="124" x2="60" y2="146" stroke="#28231d" stroke-width="1.5" marker-end="url(#a)"/>
+  <line x1="108" y1="80" x2="152" y2="80" stroke="#d9480f" stroke-width="4"/>
+  <circle cx="130" cy="80" r="4" fill="#6b4a2b"/>
+  <line x1="130" y1="84" x2="130" y2="106" stroke="#28231d" stroke-width="1.5" marker-end="url(#a)"/>
+  <line x1="158" y1="140" x2="202" y2="140" stroke="#d9480f" stroke-width="4"/>
+  <circle cx="180" cy="140" r="4" fill="#6b4a2b"/>
+  <line x1="180" y1="144" x2="180" y2="166" stroke="#28231d" stroke-width="1.5" marker-end="url(#a)"/>
+  <line x1="228" y1="90" x2="272" y2="90" stroke="#d9480f" stroke-width="4"/>
+  <circle cx="250" cy="90" r="4" fill="#6b4a2b"/>
+  <line x1="250" y1="94" x2="250" y2="116" stroke="#28231d" stroke-width="1.5" marker-end="url(#a)"/>
+  <line x1="283" y1="130" x2="327" y2="130" stroke="#d9480f" stroke-width="4"/>
+  <circle cx="305" cy="130" r="4" fill="#6b4a2b"/>
+  <line x1="305" y1="134" x2="305" y2="156" stroke="#28231d" stroke-width="1.5" marker-end="url(#a)"/>
+  <line x1="180" y1="218" x2="180" y2="176" stroke="#6d6458" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#m)"/>
+  <text x="190" y="204" fill="#6d6458">view direction</text>
+  <text x="180" y="276" text-anchor="middle" fill="#6d6458">Seen from above</text>
+  <line x1="360" y1="24" x2="360" y2="276" stroke="#cfc5b5" stroke-width="1"/>
+  <text x="540" y="30" text-anchor="middle" font-weight="600">The three directions used for light</text>
+  <line x1="440" y1="130" x2="640" y2="130" stroke="#d9480f" stroke-width="6"/>
+  <circle cx="540" cy="130" r="6" fill="#6b4a2b"/>
+  <line x1="440" y1="130" x2="384.278" y2="124.428" stroke="#28231d" stroke-width="2" marker-end="url(#a)"/>
+  <text x="408" y="154" text-anchor="middle">left edge</text>
+  <line x1="540" y1="130" x2="540" y2="186" stroke="#28231d" stroke-width="2" marker-end="url(#a)"/>
+  <text x="552" y="180">middle</text>
+  <line x1="640" y1="130" x2="695.722" y2="124.428" stroke="#28231d" stroke-width="2" marker-end="url(#a)"/>
+  <text x="672" y="154" text-anchor="middle">right edge</text>
+  <path d="M527,248 h26 v-16 h-26z M533,232 l-5,-10 h24 l-5,10z" fill="#28231d"/>
+  <text x="540" y="276" text-anchor="middle" fill="#6d6458">Edges look sideways and a little to the back</text>
+</svg>

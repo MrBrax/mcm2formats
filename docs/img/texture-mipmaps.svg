@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 250" width="720" height="250" role="img" font-family="system-ui, 'Segoe UI', Roboto, sans-serif" font-size="13" fill="#28231d">
+  <title>How the mipmap table points at the levels</title>
+  <defs><marker id="h" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.5L8 4L0 7.5z" fill="#d9480f"/></marker><marker id="b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.5L8 4L0 7.5z" fill="#2b6a99"/></marker></defs>
+  <rect width="720" height="250" rx="8" fill="#fbf8f2"/>
+  <rect x="24" y="104" width="62" height="40" fill="#ead9bf" stroke="#28231d" stroke-width="1"/>
+  <text x="55" y="129" text-anchor="middle" font-family="ui-monospace, Consolas, monospace">40</text>
+  <text x="55" y="162" text-anchor="middle" fill="#6d6458">size</text>
+  <rect x="86" y="104" width="64" height="40" fill="#fff" stroke="#28231d" stroke-width="1"/>
+  <text x="118" y="129" text-anchor="middle" font-family="ui-monospace, Consolas, monospace">38</text>
+  <text x="118" y="162" text-anchor="middle" fill="#6d6458">value 0</text>
+  <rect x="150" y="104" width="64" height="40" fill="#fff" stroke="#28231d" stroke-width="1"/>
+  <text x="182" y="129" text-anchor="middle" font-family="ui-monospace, Consolas, monospace">42</text>
+  <text x="182" y="162" text-anchor="middle" fill="#6d6458">value 1</text>
+  <rect x="214" y="104" width="64" height="40" fill="#fff" stroke="#28231d" stroke-width="1"/>
+  <text x="246" y="129" text-anchor="middle" font-family="ui-monospace, Consolas, monospace">70</text>
+  <text x="246" y="162" text-anchor="middle" fill="#6d6458">value 2</text>
+  <rect x="278" y="104" width="36" height="40" fill="#fff" stroke="#28231d" stroke-width="1"/>
+  <text x="296" y="129" text-anchor="middle" font-family="ui-monospace, Consolas, monospace">…</text>
+  <text x="296" y="162" text-anchor="middle" fill="#6d6458"></text>
+  <rect x="314" y="104" width="72" height="40" fill="#fff" stroke="#28231d" stroke-width="1"/>
+  <text x="350" y="129" text-anchor="middle" font-family="ui-monospace, Consolas, monospace">94870</text>
+  <text x="350" y="162" text-anchor="middle" fill="#6d6458">value 8</text>
+  <rect x="386" y="104" width="46" height="40" fill="#c99a63" stroke="#28231d" stroke-width="1"/>
+  <text x="409" y="129" text-anchor="middle">1×1</text>
+  <rect x="432" y="104" width="56" height="40" fill="#ead9bf" stroke="#28231d" stroke-width="1"/>
+  <text x="460" y="129" text-anchor="middle">2×2</text>
+  <rect x="488" y="104" width="62" height="40" fill="#c99a63" stroke="#28231d" stroke-width="1"/>
+  <text x="519" y="129" text-anchor="middle">4×4</text>
+  <rect x="550" y="104" width="32" height="40" fill="#ead9bf" stroke="#28231d" stroke-width="1"/>
+  <text x="566" y="129" text-anchor="middle">…</text>
+  <rect x="582" y="104" width="114" height="40" fill="#c99a63" stroke="#28231d" stroke-width="1"/>
+  <text x="639" y="129" text-anchor="middle">256×256</text>
+  <text x="24" y="186" fill="#6d6458">table, 40 bytes</text>
+  <text x="386" y="186" fill="#6d6458">levels, smallest first</text>
+  <text x="432" y="162" text-anchor="middle" fill="#6d6458">42</text>
+  <text x="488" y="162" text-anchor="middle" fill="#6d6458">50</text>
+  <text x="550" y="162" text-anchor="middle" fill="#6d6458">82</text>
+  <path d="M88,104 V72 H432 V102" fill="none" stroke="#d9480f" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#h)"/>
+  <text x="259" y="64" text-anchor="middle" fill="#d9480f" font-weight="600">4 + 38 = 42</text>
+  <path d="M152,104 V40 H488 V102" fill="none" stroke="#2b6a99" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#b)"/>
+  <text x="319" y="32" text-anchor="middle" fill="#2b6a99" font-weight="600">8 + 42 = 50</text>
+  <text x="24" y="224">Each value counts from its own position in the file, not from the start of the table.</text>
+</svg>

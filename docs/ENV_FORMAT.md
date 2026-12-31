@@ -63,6 +63,8 @@ decrypt an archive:
 
 Files are independent, so one can be extracted without decrypting the others.
 
+![An encrypted archive: the FAOE magic, the RS2 header, then the files with 4 unencrypted zero bytes between them. The key starts again at 0x73 for the header and for each file. dataOffset counts from the start of the header.](img/env-container.svg)
+
 ### 1.4 Initial key
 
 **The initial key for every `.ENV` file is `0x73`.**
@@ -243,14 +245,24 @@ The tree's model has the name of its type. Scale it so that it is `height` tall 
 from `uLeft` to `uRight` and `vBottom` to `vTop`, with the trunk at `uCenter`. The
 billboard starts as high as the lowest point of the model.
 
+![uLeft, uRight, vBottom and vTop mark a rectangle around the tree in the texture. In the world it is 2 × radius wide and as tall as the tree, with uCenter at the position of the tree.](img/esb-billboard.svg)
+
 At the highest detail setting, trees are models up to 150 ft from the camera, measured
 horizontally, and billboards beyond that. With `blendLODs`, the billboard already fades in over
-the model from 75 ft. Lower settings use shorter distances. All billboards face the way the camera
+the model from 75 ft. Lower settings use shorter distances.
+
+![The model is drawn from 0 to 150 ft. The billboard fades in from 75 ft and is solid from 150 ft on.](img/esb-distance.svg)
+
+All billboards face the way the camera
 does, not the camera itself. They are lit at three points across: the middle from the front,
 and each edge from its own side, turned slightly to the back. Trees use the sun's direction from
 `Position` to `TargetPosition` with either type of light, but laid flat.
 
+![Seen from above: all billboards are parallel and face the same way. For light, the middle faces the front, and the edges face sideways and slightly to the back.](img/esb-billboard-light.svg)
+
 The collision shapes are relative to the foot of the tree:
+
+![The four shapes. Model: the triangles of the tree. Cylinder: from a up to height. Sphere: around a. Line: from a to b with round ends.](img/esb-collision.svg)
 
 | Shape    | Meaning                                                              | Grows with the tree |
 |----------|----------------------------------------------------------------------|---------------------|
@@ -326,6 +338,8 @@ The first two are animations in the scene, whose position there is a dummy (`207
 2066` on nearly every track). The other three are not in the scene at all. The girl holds the white
 flag: the game swaps her second material for the third. The people are only there in a race.
 `StartGateScale` in the scene is read, but no use of it was found.
+
+![The finish line of NAT01 from above. The arch is centred on the line. The girl and her platform are 9.2 s to the right and 1.8 s behind it, by the end of the arch.](img/tdf-finish.svg)
 
 ## 7. WPT: waypoint gates
 

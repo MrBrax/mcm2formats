@@ -7,18 +7,9 @@ all 51 retail tracks. For how the data is stored, see [TRN](TRN_FORMAT.md).
 
 ## 1. The rings
 
-A tile is 256×256 cells. Outdoor tracks have three kinds:
+A tile is 256×256 cells. Outdoor tracks have three kinds, a centre, filler and a wall. These maps are drawn to the same scale:
 
-```
-National, 5×5            Baja, Enduro and Quarry, 6×6
-
-W W W W W                W W W W W W
-W f f f W                W f f f f W
-W f C f W                W f C C f W        C  centre: made for this track
-W f f f W                W f C C f W        f  filler: one tile, repeated
-W W W W W                W f f f f W        W  wall: the same in every track
-                         W W W W W W
-```
+![Three maps drawn to the same scale. Supercross: one centre tile in a ring of flat ground. National: one centre tile, a ring of filler and a ring of wall. Baja, Enduro and Quarry: 2×2 centre tiles, then the same two rings.](img/layout-rings.svg)
 
 Supercross and Tag have 3×3 tiles: one centre tile, with flat ground around it for the stadium to
 stand on.
@@ -47,14 +38,9 @@ height = 90 + (stored height - 90) * scale1
 
 `scale1` ranges from 0.1 to 1 and, on four Baja tracks, down to -0.5. A negative one turns the tile
 upside down, so that hills become valleys. This is the ring around the centre of BAJA01, north at
-the top:
+the top. Each box shows the same west to east slice through the filler tile:
 
-```
- 0.5    0.5   -0.3    0.9
--0.3     C      C     0.5
--0.333   C      C     0.5
- 1.0   -0.25   0.33   0.6
-```
+![The twelve filler tiles around the centre of BAJA01 as cross-sections, each with its scale1: 0.5, 0.5, -0.3, 0.9 at the top, -0.3 and -0.333 on the left, 0.5 and 0.5 on the right, and 1, -0.25, 0.33, 0.6 at the bottom. All start and end at 90 ft. The negative ones are upside down.](img/layout-filler.svg)
 
 This never leaves gaps, because every edge of a filler tile is exactly 90 ft high, as are the inner
 edge of the wall and the outer edge of the centre. Heights at 90 ft don't move whatever `scale1` is.
@@ -65,13 +51,9 @@ Only the seams inside a 2×2 centre are free to have hills on them.
 The outer ring is the same on all 31 outdoor tracks, to within rounding. Going outwards from its
 inner edge:
 
-| Cells from the inner edge | Height (ft) |                                             |
-|---------------------------|-------------|---------------------------------------------|
-| 0                         | 90          | Joins the filler                            |
-| 80                        | about 35    | Bottom of a ditch                           |
-| 124                       | about 179   | Top of the cliff                            |
-| 128 to 256                | 169         | Flat, to the end of the map                 |
+![Cross-section of the wall: from 90 ft down into a ditch, up a cliff to 179 ft, then flat at 169 ft to the end of the map.](img/layout-wall.svg)
 
+The bottom of the ditch is at about 35 ft and the top of the cliff at about 179 ft.
 These are averages along the west side. The cliff rises about 145 ft over 44 cells.
 
 ## 4. Textures

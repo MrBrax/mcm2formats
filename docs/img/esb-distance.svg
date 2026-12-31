@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 280" width="720" height="280" role="img" font-family="system-ui, 'Segoe UI', Roboto, sans-serif" font-size="13" fill="#28231d">
+  <title>Trees are models nearby and pictures far away</title>
+  <rect width="720" height="280" rx="8" fill="#fbf8f2"/>
+  <rect x="150" y="124" width="330" height="34" fill="#5d8344"/>
+  <text x="231.4" y="146" text-anchor="middle" fill="#fff" font-weight="600">Model</text>
+  <path d="M315.0,212 L480.0,178 H689.0 V212z" fill="#d9480f"/>
+  <text x="585.6" y="200" text-anchor="middle" fill="#fff" font-weight="600">Billboard</text>
+  <text x="307" y="208" text-anchor="end">fades in</text>
+  <line x1="150" y1="112" x2="150" y2="226" stroke="#28231d" stroke-width="1" stroke-dasharray="4 4"/>
+  <text x="150" y="244" text-anchor="middle" font-weight="600">camera</text>
+  <line x1="315" y1="112" x2="315" y2="226" stroke="#28231d" stroke-width="1" stroke-dasharray="4 4"/>
+  <text x="315" y="244" text-anchor="middle" font-weight="600">75 ft</text>
+  <line x1="480" y1="112" x2="480" y2="226" stroke="#28231d" stroke-width="1" stroke-dasharray="4 4"/>
+  <text x="480" y="244" text-anchor="middle" font-weight="600">150 ft</text>
+  <path d="M213.8,100 L214.46,68.5 H217.54 L218.2,100z" fill="#6b4a2b" opacity="1"/>
+  <path d="M216,30 C231.4,30 243.28,56.6 234.48,74.8 C224.8,84.6 207.2,84.6 197.52,74.8 C188.72,56.6 200.6,30 216,30z" fill="#5d8344" opacity="1"/>
+  <path d="M324.8,100 L325.46,68.5 H328.54 L329.2,100z" fill="#6b4a2b" opacity="1"/>
+  <path d="M327,30 C342.4,30 354.28,56.6 345.48,74.8 C335.8,84.6 318.2,84.6 308.52,74.8 C299.72,56.6 311.6,30 327,30z" fill="#5d8344" opacity="1"/>
+  <path d="M407.4,100 L408.06,68.5 H411.14 L411.8,100z" fill="#6b4a2b" opacity="1"/>
+  <path d="M409.6,30 C425,30 436.88,56.6 428.08,74.8 C418.4,84.6 400.8,84.6 391.12,74.8 C382.32,56.6 394.2,30 409.6,30z" fill="#5d8344" opacity="1"/>
+  <path d="M587.8,100 L588.46,68.5 H591.54 L592.2,100z" fill="#6b4a2b" opacity="0.75"/>
+  <path d="M590,30 C605.4,30 617.28,56.6 608.48,74.8 C598.8,84.6 581.2,84.6 571.52,74.8 C562.72,56.6 574.6,30 590,30z" fill="#8aa577" opacity="0.75"/>
+  <rect x="563" y="28" width="54" height="74" fill="none" stroke="#d9480f" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text x="150" y="268" fill="#6d6458">At the highest detail setting. Distances are measured along the ground.</text>
+</svg>

@@ -85,6 +85,10 @@ east, Y north, Z up**. The rotation is not used.
   as big as the first one. When the front wheels steer, they point to where the path is one
   wheelbase ahead, by at most 30 degrees.
 
+How the height rule works on a bridge:
+
+![A car on a bridge. The deck is within 5 ft of its height, so it stands on that. The top of the bridge is out of reach and ignored, and the ground below is lower than the deck.](img/vue-height.svg)
+
 | Scene key         | Default | Meaning                                                    |
 |-------------------|---------|------------------------------------------------------------|
 | `AnimationType`   |         | `Procedural` for models on a path                          |

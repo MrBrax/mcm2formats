@@ -15,6 +15,8 @@ material, and its vertices can belong to several objects.
 Axes are X = right, Y = up, Z = forward. For a triangle `a, b, c`, `cross(b - a, c - a)`
 points outwards.
 
+![X points right or east, Y up and Z forward or north. Seen from outside the model, the corners a, b and c of a triangle go clockwise.](img/model-axes.svg)
+
 ## 1. SLB
 
 ```

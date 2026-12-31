@@ -37,6 +37,8 @@ bottom is always empty.
 
 Chunks follow in face order, then tile order, for the tiles whose mask bit is set.
 
+![One side has 4×4 tiles numbered from the top left, with the horizon in the middle. Retail skies only have the upper two rows. Of a 128-pixel tile, 4 pixels on each edge are cut off and 120 are kept.](img/cub-side.svg)
+
 ## 3. Tile chunk
 
 ```

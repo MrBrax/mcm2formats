@@ -75,6 +75,8 @@ Leaf 0 is a valid leaf, but no node in any retail track uses it. Its purpose is 
 
 The tree has three levels:
 
+![The root has 16×16 slots for tiles, numbered from the south-west corner. A 6×6 map uses the south-west part. Each tile has 16×16 leaf nodes, and each leaf node has 16×16 cells with 17×17 vertices.](img/trn-quadtree.svg)
+
 | Level | Covers                              | Children      |
 |-------|-------------------------------------|---------------|
 | Root  | The whole map                       | Tiles         |
@@ -182,6 +184,8 @@ both odd:
 - `x + z` even: from `(x, z)` to `(x+1, z+1)`
 - `x + z` odd: from `(x+1, z)` to `(x, z+1)`
 
+![Cells with an even x + z are split from bottom left to top right and the others from top left to bottom right, which makes a pattern of diamonds.](img/trn-triangles.svg)
+
 ## 7. Textures
 
 ```
@@ -197,7 +201,11 @@ texture is its **south** edge.
 
 Each tile is covered by the 4×4 textures in its node, ordered like child slots: west to
 east, then south to north. Every texture repeats 8 pixels of its neighbours on each edge,
-so 240×240 pixels are visible. For a position `p` from 0 to 1 across one texture's area:
+so 240×240 pixels are visible.
+
+![Texture 0 is in the south-west corner of the tile. Two neighbouring textures overlap: each covers 240 pixels of ground and repeats 8 pixels of its neighbour on both sides.](img/trn-texture-border.svg)
+
+For a position `p` from 0 to 1 across one texture's area:
 
 ```
 u = p * 0.9375 + 0.03125

@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 330" width="720" height="330" role="img" font-family="system-ui, 'Segoe UI', Roboto, sans-serif" font-size="13" fill="#28231d">
+  <title>Tiles of one side of a sky, and the border to cut off</title>
+  <rect width="720" height="330" rx="8" fill="#fbf8f2"/>
+  <rect x="60" y="40" width="60" height="60" fill="#bcd3e4" stroke="#2b6a99" stroke-width="1"/>
+  <text x="90" y="75" text-anchor="middle">0</text>
+  <rect x="120" y="40" width="60" height="60" fill="#bcd3e4" stroke="#2b6a99" stroke-width="1"/>
+  <text x="150" y="75" text-anchor="middle">1</text>
+  <rect x="180" y="40" width="60" height="60" fill="#bcd3e4" stroke="#2b6a99" stroke-width="1"/>
+  <text x="210" y="75" text-anchor="middle">2</text>
+  <rect x="240" y="40" width="60" height="60" fill="#bcd3e4" stroke="#2b6a99" stroke-width="1"/>
+  <text x="270" y="75" text-anchor="middle">3</text>
+  <rect x="60" y="100" width="60" height="60" fill="#bcd3e4" stroke="#2b6a99" stroke-width="1"/>
+  <text x="90" y="135" text-anchor="middle">4</text>
+  <rect x="120" y="100" width="60" height="60" fill="#bcd3e4" stroke="#2b6a99" stroke-width="1"/>
+  <text x="150" y="135" text-anchor="middle">5</text>
+  <rect x="180" y="100" width="60" height="60" fill="#bcd3e4" stroke="#2b6a99" stroke-width="1"/>
+  <text x="210" y="135" text-anchor="middle">6</text>
+  <rect x="240" y="100" width="60" height="60" fill="#bcd3e4" stroke="#2b6a99" stroke-width="1"/>
+  <text x="270" y="135" text-anchor="middle">7</text>
+  <rect x="60" y="160" width="60" height="60" fill="#fff" stroke="#2b6a99" stroke-width="1"/>
+  <text x="90" y="195" text-anchor="middle" fill="#6d6458">8</text>
+  <rect x="120" y="160" width="60" height="60" fill="#fff" stroke="#2b6a99" stroke-width="1"/>
+  <text x="150" y="195" text-anchor="middle" fill="#6d6458">9</text>
+  <rect x="180" y="160" width="60" height="60" fill="#fff" stroke="#2b6a99" stroke-width="1"/>
+  <text x="210" y="195" text-anchor="middle" fill="#6d6458">10</text>
+  <rect x="240" y="160" width="60" height="60" fill="#fff" stroke="#2b6a99" stroke-width="1"/>
+  <text x="270" y="195" text-anchor="middle" fill="#6d6458">11</text>
+  <rect x="60" y="220" width="60" height="60" fill="#fff" stroke="#2b6a99" stroke-width="1"/>
+  <text x="90" y="255" text-anchor="middle" fill="#6d6458">12</text>
+  <rect x="120" y="220" width="60" height="60" fill="#fff" stroke="#2b6a99" stroke-width="1"/>
+  <text x="150" y="255" text-anchor="middle" fill="#6d6458">13</text>
+  <rect x="180" y="220" width="60" height="60" fill="#fff" stroke="#2b6a99" stroke-width="1"/>
+  <text x="210" y="255" text-anchor="middle" fill="#6d6458">14</text>
+  <rect x="240" y="220" width="60" height="60" fill="#fff" stroke="#2b6a99" stroke-width="1"/>
+  <text x="270" y="255" text-anchor="middle" fill="#6d6458">15</text>
+  <line x1="40" y1="160" x2="320" y2="160" stroke="#d9480f" stroke-width="2.5"/>
+  <text x="324" y="164" fill="#d9480f" font-weight="600">horizon</text>
+  <text x="312" y="45" fill="#6d6458">v = 0</text>
+  <text x="312" y="280" fill="#6d6458">v = 2</text>
+  <text x="324" y="181" fill="#6d6458">v = 1</text>
+  <text x="180" y="24" text-anchor="middle" font-weight="600">One side: 4×4 tiles</text>
+  <text x="180" y="304" text-anchor="middle" fill="#6d6458">Retail skies only have the upper half</text>
+  <rect x="470" y="60" width="176" height="176" fill="#e9e3d8" stroke="#28231d" stroke-width="1"/>
+  <path d="M470,60 h176 v176 h-176z M484,74 v148 h148 v-148z" fill="#2b6a99" fill-opacity="0.45" fill-rule="evenodd"/>
+  <rect x="484" y="74" width="148" height="148" fill="#bcd3e4" stroke="#28231d" stroke-width="1"/>
+  <text x="558" y="24" text-anchor="middle" font-weight="600">One tile: 128×128 pixels</text>
+  <text x="558" y="148" text-anchor="middle">120×120 to keep</text>
+  <text x="558" y="260" text-anchor="middle" fill="#6d6458">4 pixels on each edge repeat</text>
+  <text x="558" y="277" text-anchor="middle" fill="#6d6458">the neighbours. Cut them off.</text>
+</svg>

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 280" width="720" height="280" role="img" font-family="system-ui, 'Segoe UI', Roboto, sans-serif" font-size="13" fill="#28231d">
+  <title>Axes of a model and the order of a triangle’s corners</title>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.5L8 4L0 7.5z" fill="#28231d"/></marker><marker id="h" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.5L8 4L0 7.5z" fill="#d9480f"/></marker><marker id="b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.5L8 4L0 7.5z" fill="#2b6a99"/></marker></defs>
+  <rect width="720" height="280" rx="8" fill="#fbf8f2"/>
+  <line x1="150" y1="190" x2="260" y2="208" stroke="#d9480f" stroke-width="2.5" marker-end="url(#h)"/>
+  <text x="268" y="216" fill="#d9480f" font-weight="600">X right, east</text>
+  <line x1="150" y1="190" x2="150" y2="60" stroke="#28231d" stroke-width="2.5" marker-end="url(#a)"/>
+  <text x="160" y="68" font-weight="600">Y up</text>
+  <line x1="150" y1="190" x2="234" y2="128" stroke="#2b6a99" stroke-width="2.5" marker-end="url(#b)"/>
+  <text x="242" y="128" fill="#2b6a99" font-weight="600">Z forward, north</text>
+  <circle cx="150" cy="190" r="4" fill="#28231d"/>
+  <text x="180" y="262" text-anchor="middle" fill="#6d6458">Left-handed axes</text>
+  <line x1="376" y1="24" x2="376" y2="256" stroke="#cfc5b5" stroke-width="1"/>
+  <path d="M450,206 L490,62 L630,184z" fill="#ead9bf" stroke="#6b4a2b" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="450" cy="206" r="4" fill="#28231d"/>
+  <text x="432" y="212" font-size="15" font-weight="600">a</text>
+  <circle cx="490" cy="62" r="4" fill="#28231d"/>
+  <text x="486" y="50" font-size="15" font-weight="600">b</text>
+  <circle cx="630" cy="184" r="4" fill="#28231d"/>
+  <text x="642" y="190" font-size="15" font-weight="600">c</text>
+  <path d="M498,164 A30,30 0 1 1 540,176" fill="none" stroke="#d9480f" stroke-width="2" stroke-linejoin="round" marker-end="url(#h)"/>
+  <text x="548" y="262" text-anchor="middle" fill="#6d6458">Seen from outside, a, b, c go clockwise</text>
+</svg>

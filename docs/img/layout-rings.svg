@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 372" width="720" height="372" role="img" font-family="system-ui, 'Segoe UI', Roboto, sans-serif" font-size="13" fill="#28231d">
+  <title>Tiles of a Supercross, a National and a Baja map, drawn to the same scale</title>
+  <rect width="720" height="372" rx="8" fill="#fbf8f2"/>
+  <rect x="28.75" y="218.75" width="27.8333" height="27.8333" fill="#ead9bf"/>
+  <rect x="58.0833" y="218.75" width="27.8333" height="27.8333" fill="#ead9bf"/>
+  <rect x="87.4167" y="218.75" width="27.8333" height="27.8333" fill="#ead9bf"/>
+  <rect x="28.75" y="248.083" width="27.8333" height="27.8333" fill="#ead9bf"/>
+  <rect x="58.0833" y="248.083" width="27.8333" height="27.8333" fill="#d9480f"/>
+  <rect x="87.4167" y="248.083" width="27.8333" height="27.8333" fill="#ead9bf"/>
+  <rect x="28.75" y="277.417" width="27.8333" height="27.8333" fill="#ead9bf"/>
+  <rect x="58.0833" y="277.417" width="27.8333" height="27.8333" fill="#ead9bf"/>
+  <rect x="87.4167" y="277.417" width="27.8333" height="27.8333" fill="#ead9bf"/>
+  <text x="72" y="330" text-anchor="middle" font-weight="600">Supercross, Tag</text>
+  <text x="72" y="347" text-anchor="middle" fill="#6d6458">2304 ft across</text>
+  <text x="72" y="206" text-anchor="middle" fill="#6d6458">flat ground</text>
+  <rect x="150.75" y="160.083" width="27.8333" height="27.8333" fill="#6b4a2b"/>
+  <rect x="180.083" y="160.083" width="27.8333" height="27.8333" fill="#6b4a2b"/>
+  <rect x="209.417" y="160.083" width="27.8333" height="27.8333" fill="#6b4a2b"/>
+  <rect x="238.75" y="160.083" width="27.8333" height="27.8333" fill="#6b4a2b"/>
+  <rect x="268.083" y="160.083" width="27.8333" height="27.8333" fill="#6b4a2b"/>
+  <rect x="150.75" y="189.417" width="27.8333" height="27.8333" fill="#6b4a2b"/>
+  <rect x="180.083" y="189.417" width="27.8333" height="27.8333" fill="#c99a63"/>
+  <rect x="209.417" y="189.417" width="27.8333" height="27.8333" fill="#c99a63"/>
+  <rect x="238.75" y="189.417" width="27.8333" height="27.8333" fill="#c99a63"/>
+  <rect x="268.083" y="189.417" width="27.8333" height="27.8333" fill="#6b4a2b"/>
+  <rect x="150.75" y="218.75" width="27.8333" height="27.8333" fill="#6b4a2b"/>
+  <rect x="180.083" y="218.75" width="27.8333" height="27.8333" fill="#c99a63"/>
+  <rect x="209.417" y="218.75" width="27.8333" height="27.8333" fill="#d9480f"/>
+  <rect x="238.75" y="218.75" width="27.8333" height="27.8333" fill="#c99a63"/>
+  <rect x="268.083" y="218.75" width="27.8333" height="27.8333" fill="#6b4a2b"/>
+  <rect x="150.75" y="248.083" width="27.8333" height="27.8333" fill="#6b4a2b"/>
+  <rect x="180.083" y="248.083" width="27.8333" height="27.8333" fill="#c99a63"/>
+  <rect x="209.417" y="248.083" width="27.8333" height="27.8333" fill="#c99a63"/>
+  <rect x="238.75" y="248.083" width="27.8333" height="27.8333" fill="#c99a63"/>
+  <rect x="268.083" y="248.083" width="27.8333" height="27.8333" fill="#6b4a2b"/>
+  <rect x="150.75" y="277.417" width="27.8333" height="27.8333" fill="#6b4a2b"/>
+  <rect x="180.083" y="277.417" width="27.8333" height="27.8333" fill="#6b4a2b"/>
+  <rect x="209.417" y="277.417" width="27.8333" height="27.8333" fill="#6b4a2b"/>
+  <rect x="238.75" y="277.417" width="27.8333" height="27.8333" fill="#6b4a2b"/>
+  <rect x="268.083" y="277.417" width="27.8333" height="27.8333" fill="#6b4a2b"/>
+  <text x="223.333" y="330" text-anchor="middle" font-weight="600">National</text>
+  <text x="223.333" y="347" text-anchor="middle" fill="#6d6458">3840 ft (3 ft cells)</text>
+  <rect x="326.75" y="42.75" width="42.5" height="42.5" fill="#6b4a2b"/>
+  <rect x="370.75" y="42.75" width="42.5" height="42.5" fill="#6b4a2b"/>
+  <rect x="414.75" y="42.75" width="42.5" height="42.5" fill="#6b4a2b"/>
+  <rect x="458.75" y="42.75" width="42.5" height="42.5" fill="#6b4a2b"/>
+  <rect x="502.75" y="42.75" width="42.5" height="42.5" fill="#6b4a2b"/>
+  <rect x="546.75" y="42.75" width="42.5" height="42.5" fill="#6b4a2b"/>
+  <rect x="326.75" y="86.75" width="42.5" height="42.5" fill="#6b4a2b"/>
+  <rect x="370.75" y="86.75" width="42.5" height="42.5" fill="#c99a63"/>
+  <rect x="414.75" y="86.75" width="42.5" height="42.5" fill="#c99a63"/>
+  <rect x="458.75" y="86.75" width="42.5" height="42.5" fill="#c99a63"/>
+  <rect x="502.75" y="86.75" width="42.5" height="42.5" fill="#c99a63"/>
+  <rect x="546.75" y="86.75" width="42.5" height="42.5" fill="#6b4a2b"/>
+  <rect x="326.75" y="130.75" width="42.5" height="42.5" fill="#6b4a2b"/>
+  <rect x="370.75" y="130.75" width="42.5" height="42.5" fill="#c99a63"/>
+  <rect x="414.75" y="130.75" width="42.5" height="42.5" fill="#d9480f"/>
+  <rect x="458.75" y="130.75" width="42.5" height="42.5" fill="#d9480f"/>
+  <rect x="502.75" y="130.75" width="42.5" height="42.5" fill="#c99a63"/>
+  <rect x="546.75" y="130.75" width="42.5" height="42.5" fill="#6b4a2b"/>
+  <rect x="326.75" y="174.75" width="42.5" height="42.5" fill="#6b4a2b"/>
+  <rect x="370.75" y="174.75" width="42.5" height="42.5" fill="#c99a63"/>
+  <rect x="414.75" y="174.75" width="42.5" height="42.5" fill="#d9480f"/>
+  <rect x="458.75" y="174.75" width="42.5" height="42.5" fill="#d9480f"/>
+  <rect x="502.75" y="174.75" width="42.5" height="42.5" fill="#c99a63"/>
+  <rect x="546.75" y="174.75" width="42.5" height="42.5" fill="#6b4a2b"/>
+  <rect x="326.75" y="218.75" width="42.5" height="42.5" fill="#6b4a2b"/>
+  <rect x="370.75" y="218.75" width="42.5" height="42.5" fill="#c99a63"/>
+  <rect x="414.75" y="218.75" width="42.5" height="42.5" fill="#c99a63"/>
+  <rect x="458.75" y="218.75" width="42.5" height="42.5" fill="#c99a63"/>
+  <rect x="502.75" y="218.75" width="42.5" height="42.5" fill="#c99a63"/>
+  <rect x="546.75" y="218.75" width="42.5" height="42.5" fill="#6b4a2b"/>
+  <rect x="326.75" y="262.75" width="42.5" height="42.5" fill="#6b4a2b"/>
+  <rect x="370.75" y="262.75" width="42.5" height="42.5" fill="#6b4a2b"/>
+  <rect x="414.75" y="262.75" width="42.5" height="42.5" fill="#6b4a2b"/>
+  <rect x="458.75" y="262.75" width="42.5" height="42.5" fill="#6b4a2b"/>
+  <rect x="502.75" y="262.75" width="42.5" height="42.5" fill="#6b4a2b"/>
+  <rect x="546.75" y="262.75" width="42.5" height="42.5" fill="#6b4a2b"/>
+  <text x="458" y="330" text-anchor="middle" font-weight="600">Baja, Enduro, Quarry</text>
+  <text x="458" y="347" text-anchor="middle" fill="#6d6458">6912 ft (4.5 ft cells)</text>
+  <circle cx="568" cy="64" r="3.5" fill="#fbf8f2" stroke="#28231d" stroke-width="1.2"/>
+  <line x1="572" y1="64" x2="602" y2="64" stroke="#28231d" stroke-width="1.2"/>
+  <text x="608" y="68" font-weight="600">Wall</text>
+  <text x="608" y="85" fill="#6d6458">the same on</text>
+  <text x="608" y="102" fill="#6d6458">every track</text>
+  <circle cx="524" cy="130" r="3.5" fill="#fbf8f2" stroke="#28231d" stroke-width="1.2"/>
+  <line x1="528" y1="130" x2="602" y2="130" stroke="#28231d" stroke-width="1.2"/>
+  <text x="608" y="134" font-weight="600">Filler</text>
+  <text x="608" y="151" fill="#6d6458">one tile,</text>
+  <text x="608" y="168" fill="#6d6458">repeated</text>
+  <circle cx="480" cy="196" r="3.5" fill="#fbf8f2" stroke="#28231d" stroke-width="1.2"/>
+  <line x1="484" y1="196" x2="602" y2="196" stroke="#28231d" stroke-width="1.2"/>
+  <text x="608" y="200" font-weight="600">Centre</text>
+  <text x="608" y="217" fill="#6d6458">made for</text>
+  <text x="608" y="234" fill="#6d6458">this track</text>
+</svg>

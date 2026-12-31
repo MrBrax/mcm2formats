@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" width="720" height="300" role="img" font-family="system-ui, 'Segoe UI', Roboto, sans-serif" font-size="13" fill="#28231d">
+  <title>How cells are split into triangles</title>
+  <rect width="720" height="300" rx="8" fill="#fbf8f2"/>
+  <rect x="60" y="190" width="54" height="54" fill="#ead9bf" stroke="#cfc5b5" stroke-width="1"/>
+  <line x1="60" y1="244" x2="114" y2="190" stroke="#d9480f" stroke-width="2"/>
+  <rect x="114" y="190" width="54" height="54" fill="#fff" stroke="#cfc5b5" stroke-width="1"/>
+  <line x1="114" y1="190" x2="168" y2="244" stroke="#2b6a99" stroke-width="2"/>
+  <rect x="168" y="190" width="54" height="54" fill="#ead9bf" stroke="#cfc5b5" stroke-width="1"/>
+  <line x1="168" y1="244" x2="222" y2="190" stroke="#d9480f" stroke-width="2"/>
+  <rect x="222" y="190" width="54" height="54" fill="#fff" stroke="#cfc5b5" stroke-width="1"/>
+  <line x1="222" y1="190" x2="276" y2="244" stroke="#2b6a99" stroke-width="2"/>
+  <rect x="60" y="136" width="54" height="54" fill="#fff" stroke="#cfc5b5" stroke-width="1"/>
+  <line x1="60" y1="136" x2="114" y2="190" stroke="#2b6a99" stroke-width="2"/>
+  <rect x="114" y="136" width="54" height="54" fill="#ead9bf" stroke="#cfc5b5" stroke-width="1"/>
+  <line x1="114" y1="190" x2="168" y2="136" stroke="#d9480f" stroke-width="2"/>
+  <rect x="168" y="136" width="54" height="54" fill="#fff" stroke="#cfc5b5" stroke-width="1"/>
+  <line x1="168" y1="136" x2="222" y2="190" stroke="#2b6a99" stroke-width="2"/>
+  <rect x="222" y="136" width="54" height="54" fill="#ead9bf" stroke="#cfc5b5" stroke-width="1"/>
+  <line x1="222" y1="190" x2="276" y2="136" stroke="#d9480f" stroke-width="2"/>
+  <rect x="60" y="82" width="54" height="54" fill="#ead9bf" stroke="#cfc5b5" stroke-width="1"/>
+  <line x1="60" y1="136" x2="114" y2="82" stroke="#d9480f" stroke-width="2"/>
+  <rect x="114" y="82" width="54" height="54" fill="#fff" stroke="#cfc5b5" stroke-width="1"/>
+  <line x1="114" y1="82" x2="168" y2="136" stroke="#2b6a99" stroke-width="2"/>
+  <rect x="168" y="82" width="54" height="54" fill="#ead9bf" stroke="#cfc5b5" stroke-width="1"/>
+  <line x1="168" y1="136" x2="222" y2="82" stroke="#d9480f" stroke-width="2"/>
+  <rect x="222" y="82" width="54" height="54" fill="#fff" stroke="#cfc5b5" stroke-width="1"/>
+  <line x1="222" y1="82" x2="276" y2="136" stroke="#2b6a99" stroke-width="2"/>
+  <rect x="60" y="28" width="54" height="54" fill="#fff" stroke="#cfc5b5" stroke-width="1"/>
+  <line x1="60" y1="28" x2="114" y2="82" stroke="#2b6a99" stroke-width="2"/>
+  <rect x="114" y="28" width="54" height="54" fill="#ead9bf" stroke="#cfc5b5" stroke-width="1"/>
+  <line x1="114" y1="82" x2="168" y2="28" stroke="#d9480f" stroke-width="2"/>
+  <rect x="168" y="28" width="54" height="54" fill="#fff" stroke="#cfc5b5" stroke-width="1"/>
+  <line x1="168" y1="28" x2="222" y2="82" stroke="#2b6a99" stroke-width="2"/>
+  <rect x="222" y="28" width="54" height="54" fill="#ead9bf" stroke="#cfc5b5" stroke-width="1"/>
+  <line x1="222" y1="82" x2="276" y2="28" stroke="#d9480f" stroke-width="2"/>
+  <text x="60" y="262" text-anchor="middle">0</text>
+  <text x="50" y="248" text-anchor="end">0</text>
+  <text x="114" y="262" text-anchor="middle">1</text>
+  <text x="50" y="194" text-anchor="end">1</text>
+  <text x="168" y="262" text-anchor="middle">2</text>
+  <text x="50" y="140" text-anchor="end">2</text>
+  <text x="222" y="262" text-anchor="middle">3</text>
+  <text x="50" y="86" text-anchor="end">3</text>
+  <text x="276" y="262" text-anchor="middle">4</text>
+  <text x="50" y="32" text-anchor="end">4</text>
+  <text x="168" y="282" text-anchor="middle" fill="#6d6458">x, east →</text>
+  <text x="16" y="36" fill="#6d6458">z ↑</text>
+  <rect x="360" y="70" width="110" height="110" fill="#ead9bf" stroke="#cfc5b5" stroke-width="1"/>
+  <line x1="360" y1="180" x2="470" y2="70" stroke="#d9480f" stroke-width="2.5"/>
+  <text x="415" y="44" text-anchor="middle" font-weight="600">x + z even</text>
+  <circle cx="360" cy="180" r="3" fill="#28231d"/>
+  <text x="360" y="198" text-anchor="middle" fill="#6d6458" font-size="12">(x, z)</text>
+  <circle cx="470" cy="180" r="3" fill="#28231d"/>
+  <text x="470" y="198" text-anchor="middle" fill="#6d6458" font-size="12">(x+1, z)</text>
+  <circle cx="360" cy="70" r="3" fill="#28231d"/>
+  <text x="360" y="62" text-anchor="middle" fill="#6d6458" font-size="12">(x, z+1)</text>
+  <circle cx="470" cy="70" r="3" fill="#28231d"/>
+  <text x="470" y="62" text-anchor="middle" fill="#6d6458" font-size="12">(x+1, z+1)</text>
+  <rect x="546" y="70" width="110" height="110" fill="#fff" stroke="#cfc5b5" stroke-width="1"/>
+  <line x1="546" y1="70" x2="656" y2="180" stroke="#2b6a99" stroke-width="2.5"/>
+  <text x="601" y="44" text-anchor="middle" font-weight="600">x + z odd</text>
+  <circle cx="546" cy="180" r="3" fill="#28231d"/>
+  <text x="546" y="198" text-anchor="middle" fill="#6d6458" font-size="12">(x, z)</text>
+  <circle cx="656" cy="180" r="3" fill="#28231d"/>
+  <text x="656" y="198" text-anchor="middle" fill="#6d6458" font-size="12">(x+1, z)</text>
+  <circle cx="546" cy="70" r="3" fill="#28231d"/>
+  <text x="546" y="62" text-anchor="middle" fill="#6d6458" font-size="12">(x, z+1)</text>
+  <circle cx="656" cy="70" r="3" fill="#28231d"/>
+  <text x="656" y="62" text-anchor="middle" fill="#6d6458" font-size="12">(x+1, z+1)</text>
+</svg>

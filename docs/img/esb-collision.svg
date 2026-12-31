@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 268" width="720" height="268" role="img" font-family="system-ui, 'Segoe UI', Roboto, sans-serif" font-size="13" fill="#28231d">
+  <title>The four collision shapes of trees</title>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.5L8 4L0 7.5z" fill="#28231d"/></marker></defs>
+  <rect width="720" height="268" rx="8" fill="#fbf8f2"/>
+  <line x1="20" y1="196" x2="700" y2="196" stroke="#6b4a2b" stroke-width="3"/>
+  <path d="M91,196 L94,126 L58,138 L86,92 L70,88 L100,44 L130,88 L114,92 L142,138 L106,126 L109,196z" fill="#d9480f" stroke="#d9480f" stroke-width="1.5" stroke-linejoin="round" fill-opacity="0.18"/>
+  <path d="M94,126 L106,126 L86,92 H114 L94,126 M106,126 L114,92 L100,44 L86,92 M91,196 L106,126" fill="none" stroke="#d9480f" stroke-width="1" stroke-linejoin="round"/>
+  <path d="M238,76 V188 A32,9 0 0 0 302,188 V76" fill="#d9480f" stroke="#d9480f" stroke-width="1.5" stroke-linejoin="round" fill-opacity="0.18"/>
+  <ellipse cx="270" cy="76" rx="32" ry="9" fill="#fbf8f2" stroke="#d9480f" stroke-width="1.5"/>
+  <circle cx="270" cy="188" r="4" fill="#28231d"/>
+  <text x="278" y="184" font-weight="600">a</text>
+  <line x1="316" y1="188" x2="316" y2="76" stroke="#28231d" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+  <text x="324" y="136">height</text>
+  <line x1="270" y1="76" x2="301" y2="76" stroke="#28231d" stroke-width="1.5" marker-end="url(#a)"/>
+  <text x="274" y="60">radius</text>
+  <circle cx="450" cy="108" r="46" fill="#d9480f2e" stroke="#d9480f" stroke-width="1.5"/>
+  <circle cx="450" cy="108" r="4" fill="#28231d"/>
+  <text x="436" y="112" font-weight="600">a</text>
+  <line x1="450" y1="108" x2="495" y2="108" stroke="#28231d" stroke-width="1.5" marker-end="url(#a)"/>
+  <text x="454" y="101">radius</text>
+  <path d="M610.4,189.9 L658.4,77.9 A20,20 0 1 0 621.6,62.1 L573.6,174.1 A20,20 0 1 0 610.4,189.9z" fill="#d9480f" stroke="#d9480f" stroke-width="1.5" stroke-linejoin="round" fill-opacity="0.18"/>
+  <line x1="592" y1="182" x2="640" y2="70" stroke="#28231d" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <circle cx="592" cy="182" r="4" fill="#28231d"/>
+  <circle cx="640" cy="70" r="4" fill="#28231d"/>
+  <text x="562" y="184" font-weight="600">a</text>
+  <text x="666" y="70" font-weight="600">b</text>
+  <line x1="616" y1="126" x2="634.383" y2="133.878" stroke="#28231d" stroke-width="1.5" marker-end="url(#a)"/>
+  <text x="646" y="140">radius</text>
+  <text x="100" y="222" text-anchor="middle" font-weight="600">0 Model</text>
+  <text x="100" y="239" text-anchor="middle" fill="#6d6458">the tree’s triangles</text>
+  <text x="270" y="222" text-anchor="middle" font-weight="600">1 Cylinder</text>
+  <text x="270" y="239" text-anchor="middle" fill="#6d6458">open at the ends</text>
+  <text x="450" y="222" text-anchor="middle" font-weight="600">2 Sphere</text>
+  <text x="616" y="222" text-anchor="middle" font-weight="600">3 Line</text>
+  <text x="616" y="239" text-anchor="middle" fill="#6d6458">round ends</text>
+</svg>
