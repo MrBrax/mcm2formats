@@ -174,6 +174,8 @@ world breadth (Z) = TerrainBreadth * 256 * TerrainBreadthScale
 | Baja, Enduro    | 6×6   | 4.5                                      | 6912         |
 | Quarry          | 6×6   | 4.5 (3 tracks), 3.0 (2)                  | 4608 or 6912 |
 
+Only the middle of this was made for the track. See [How tracks are laid out](TRACK_LAYOUT.md).
+
 ## 4. TRN: terrain
 
 Starts with `TRN\0`, then `u32` version = 5 and `u32` type = 1. It is the largest file

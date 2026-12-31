@@ -154,7 +154,8 @@ world height = ((height - base) * scale1 + base) * scale2 * scale
 
 `base` comes from the leaf, `scale1` and `scale2` from the node that refers to it, and
 `scale` from the file header. The same leaf can be used by several nodes, which is how the
-repeating outer parts of a map are stored.
+repeating outer parts of a map are stored. `scale1` can be negative, which turns the ground upside
+down. See [How tracks are laid out](TRACK_LAYOUT.md).
 
 ### 5.3 Buckets
 

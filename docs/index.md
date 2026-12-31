@@ -7,6 +7,9 @@ Notes on how Motocross Madness 2 (2000) stores its tracks, and a viewer that use
 The viewer runs in your browser. It opens tracks from your own copy of the game, draws them
 as the game does, and saves them as GLB or OBJ meshes or as a heightmap.
 
+To see how the different kinds of track are built, read
+[How tracks are laid out](TRACK_LAYOUT.md).
+
 ## Formats
 
 | Files            | Contents                                  | Page                              |

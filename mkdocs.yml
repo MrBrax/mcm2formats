@@ -34,6 +34,7 @@ validation:
 nav:
   - Home: index.md
   - Track viewer: viewer/index.html
+  - How tracks are laid out: TRACK_LAYOUT.md
   - ENV (tracks): ENV_FORMAT.md
   - TRN (terrain): TRN_FORMAT.md
   - Textures: TEXTURE_FORMAT.md
