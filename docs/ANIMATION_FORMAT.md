@@ -77,6 +77,9 @@ east, Y north, Z up**. The rotation is not used.
   surface above the terrain and within 5 feet of the vehicle's current height. That is how
   trains and cars get onto bridges and cross them. Two paths in OpenPit have a few keys
   103 feet below ground, which does no harm.
+  The game looks this up again for every frame it draws. Storing it at the path's own 15 or 30
+  frames per second stretches out tiny details: on Farm, one sample hits the side of a rail that
+  sticks out of a crossing by 0.003 feet, and a tractor tips over by 58 degrees.
 - **Direction.** The vehicle looks at the point 1 foot further along, tilted to the slope it
   stands on. On terrain, that slope is the average of the normals of the four nearest
   vertices, each weighted by one over its distance squared.

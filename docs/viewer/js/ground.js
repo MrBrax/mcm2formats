@@ -23,6 +23,8 @@ export function normalAt(t, x, z) {
 }
 
 const CELL = 32;
+const REACH = 5; // how far above or below itself a vehicle finds a model to stand on
+const LIP = 0.02; // surfaces this close in height count as one
 
 // Surfaces of placed models that something can stand on, sorted into squares. Those less level than
 // `minLevel` are left out: 0 is upright and 1 is flat.
@@ -54,15 +56,36 @@ export class ModelGround {
     }
   }
   // The highest surface no more than `reach` above or below `y`, as { y, normal }, or null.
+  // The sloped edges of rails can stick out of a flat crossing by less than the width of a pencil.
+  // The game passes those too fast to notice, but one frame of it looks like the vehicle flips. So
+  // of surfaces that are practically level with each other, the flattest gives the slope.
   find(x, y, z, reach) {
-    let best = null;
+    let top = -Infinity;
+    const hits = [];
     for (const t of this.cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? []) {
       const dx = x - t.x, dz = z - t.z;
       const u = (dz * t.f[0] - dx * t.f[2]) / t.area, v = (dx * t.e[2] - dz * t.e[0]) / t.area;
       if (u < 0 || v < 0 || u + v > 1) continue;
       const at = t.y + u * t.e[1] + v * t.f[1];
-      if (Math.abs(at - y) <= reach && (!best || at > best.y)) best = { y: at, normal: t.normal };
+      if (Math.abs(at - y) > reach) continue;
+      hits.push({ at, normal: t.normal });
+      top = Math.max(top, at);
     }
-    return best;
+    if (!hits.length) return null;
+    const { normal } = hits.filter((h) => h.at >= top - LIP).reduce((a, b) => (b.normal[1] > a.normal[1] ? b : a));
+    return { y: top, normal };
+  }
+}
+
+// What vehicles drive on: the terrain, or a model above it that is within reach.
+export class Ground {
+  constructor(terrain, { shapes, fixed, minLevel }) {
+    this.terrain = terrain;
+    this.models = new ModelGround({ shapes, fixed }, minLevel);
+  }
+  // Height and slope at x, z for a vehicle that was at height `y`, as { y, normal }.
+  under(x, y, z) {
+    const height = heightAt(this.terrain, x, z), model = this.models.find(x, y, z, REACH);
+    return model && model.y > height ? model : { y: height, normal: normalAt(this.terrain, x, z) };
   }
 }

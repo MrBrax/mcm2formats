@@ -12,7 +12,7 @@ import { parseModel } from "./formats/model.js";
 import { parseMcf, parseMot, parseVue } from "./formats/motion.js";
 import { parseTdf, parseWpt } from "./formats/route.js";
 import { decodeTexture } from "./formats/texture.js";
-import { heightAt, ModelGround } from "./ground.js";
+import { heightAt, Ground } from "./ground.js";
 import { samplePath } from "./path.js";
 import { buildCollision, COLLISION_ARCHIVE } from "./collision.js";
 
@@ -70,9 +70,12 @@ export function buildScene(library, envName, envBytes, progress = () => {}) {
   const collision = buildCollision({
     scn, instances, animated, esb, models: ctx.models, find: ctx.read, hasCollisionFiles: library.archives.has(COLLISION_ARCHIVE),
   });
-  followPaths(ctx, animated, collision);
-  // Drawn models are good enough to drive on, but the overlay should only show what the game uses.
+  // Without collision files, vehicles drive on the drawn models. Those have details that collision
+  // files leave out, such as the sides of rails, so steep faces are skipped.
+  const driveOn = { shapes: collision.shapes, fixed: collision.fixed, minLevel: collision.incomplete ? 0.7 : undefined };
+  // The collision overlay should only show what the game uses.
   if (collision.incomplete) { collision.fixed = []; collision.shapes = {}; }
+  followPaths(animated, new Ground(terrain, driveOn));
   progress("Reading sky and routes");
 
   return {
@@ -80,7 +83,7 @@ export function buildScene(library, envName, envBytes, progress = () => {}) {
     title: scn.get("SceneInfo", "SceneName"),
     eventType: scn.get("SceneInfo", "EventType"),
     files: env.names(),
-    terrain, instances, animated, trees, collision,
+    terrain, instances, animated, trees, collision, driveOn,
     models: ctx.models,
     textures: ctx.textures,
     sky: readSky(ctx),
@@ -337,13 +340,10 @@ function readPath(ctx, s, model) {
 }
 
 // Vehicles drive on the terrain and on models, so paths can only be worked out after those.
-function followPaths(ctx, animated, collision) {
+function followPaths(animated, ground) {
   const tracks = new Map(), paths = animated.map((i) => i.path).filter(Boolean);
-  if (!paths.length) return;
-  // Drawn models have details, such as the sides of rails, that collision files leave out.
-  const models = collision.incomplete ? new ModelGround(collision, 0.7) : new ModelGround(collision);
   for (const path of paths) {
-    if (!tracks.has(path.file)) tracks.set(path.file, samplePath(path.keys, ctx.terrain, models));
+    if (!tracks.has(path.file)) tracks.set(path.file, samplePath(path.keys, ground));
     path.track = tracks.get(path.file);
     delete path.keys;
   }

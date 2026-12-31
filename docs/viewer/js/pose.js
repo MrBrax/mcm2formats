@@ -1,6 +1,7 @@
 // Where animated objects are at a given time. Matrices are column-major arrays of 16.
 import { placement } from "./scene.js";
 import { follow } from "./path.js";
+import { Ground } from "./ground.js";
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
@@ -51,11 +52,18 @@ function tireMatrices(model, { tires, radius }, { travelled, steer }) {
 // Whether parts of an item move, so that it needs a matrix for each object.
 export const hasParts = (item) => Boolean(item.motion || item.path?.tires.length);
 
+// Built once for each track, and only if it has vehicles.
+const grounds = new WeakMap();
+function groundOf(scene) {
+  if (!grounds.has(scene)) grounds.set(scene, new Ground(scene.terrain, scene.driveOn));
+  return grounds.get(scene);
+}
+
 // Everything needed to draw one animated instance.
 export function poseOf(scene, item, seconds) {
   const model = scene.models[item.model], { path, motion } = item;
   if (!path) return { matrix: item.matrix, objects: motion ? motionMatrices(model, motion, seconds) : model.objects.map(() => IDENTITY) };
-  const at = follow(path, seconds), [x, y, z] = at.position, { offset, body } = path;
+  const at = follow(path, seconds, groundOf(scene)), [x, y, z] = at.position, { offset, body } = path;
   // The model's "Body" goes on the path, wherever it is in the model.
   const matrix = multiply(placement([x + offset[0], y, z + offset[2]], at.look, at.up), placement(body.map((v) => -v)));
   return { matrix, objects: path.tires.length ? tireMatrices(model, path, at) : model.objects.map(() => IDENTITY) };
