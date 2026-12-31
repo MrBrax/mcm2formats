@@ -43,8 +43,8 @@ export class FlyControls {
       moved += Math.abs(dx) + Math.abs(dy);
       if (pointers.size === 1) {
         angles.setFromQuaternion(camera.quaternion);
-        angles.y += dx * 0.004;
-        angles.x = Math.min(Math.max(angles.x + dy * 0.004, -1.55), 1.55);
+        angles.y -= dx * 0.004;
+        angles.x = Math.min(Math.max(angles.x - dy * 0.004, -1.55), 1.55);
         angles.z = 0;
         camera.quaternion.setFromEuler(angles);
       } else {
