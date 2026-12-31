@@ -39,4 +39,5 @@ nav:
   - Textures: TEXTURE_FORMAT.md
   - Models: MODEL_FORMAT.md
   - Animation: ANIMATION_FORMAT.md
+  - Collision: COLLISION_FORMAT.md
   - Skies: SKY_FORMAT.md

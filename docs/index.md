@@ -19,6 +19,7 @@ as the game does, and saves them as GLB or OBJ meshes or as a heightmap.
 | `.tga` `.pal8`   | Textures                                  | [Textures](TEXTURE_FORMAT.md)     |
 | `.slb` `.slt`    | Models                                    | [Models](MODEL_FORMAT.md)         |
 | `.mcf` `.mot` `.vue` | Animation                             | [Animation](ANIMATION_FORMAT.md)  |
+| `.col` `.seg`    | Collision                                 | [Collision](COLLISION_FORMAT.md)  |
 | `.cub`           | Skies                                     | [Skies](SKY_FORMAT.md)            |
 
 The formats were worked out from the files themselves and from the game's code. Each page

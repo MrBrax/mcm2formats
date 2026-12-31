@@ -144,8 +144,8 @@ INI-style text with CRLF line endings.
 | `[Sounds]`, `[StaticSound<n>]`   | `CrowdPresent`, `NumStaticSounds`; `Position`, `SoundResourceFile`, distances, looping |
 | `[TerrainZone<n>]`               | Up to 8 zones: `SurfaceFriction`, `SurfaceDrag`, `SurfaceTraction`, `GenerateDust`, `GenerateDirt` |
 | `[Animations]`, `[Animation<n>]` | `NumberOfAnimations`; model (`SLT` or `MCF`), `AnimationType`, `VUE` path, `FPS`, placement, sound |
-| `[StaticModels]`, `[Model<n>]`   | `NumberOfStaticModels`; `SLT`, `Position`, `LookVector`, `UpVector`, `Scale` (ignored by the game), sound |
-| `[ResourceFiles]`, `[Stadium]`   | Supercross and Tag only: stadium `.tex` files; `.seg` file with the stadium's collision outline, and its placement |
+| `[StaticModels]`, `[Model<n>]`   | `NumberOfStaticModels`; `SLT`, `Position`, `LookVector`, `UpVector`, `Scale` (ignored by the game), `Collision`, sound |
+| `[ResourceFiles]`, `[Stadium]`   | Supercross and Tag only: stadium `.tex` files; `.seg` file with the stadium's [collision outline](COLLISION_FORMAT.md#2-seg-stadium-outline), and its placement |
 
 `LookVector` and `UpVector` are not always unit length. Normalise them before use.
 
@@ -198,10 +198,11 @@ u32  method                       1 = authored, 2 = auto (all retail tracks use 
     optional string  probabilityTga
   u32  collisionCount
   collisionCount times (36 bytes):
-    u32  type                     0 none, 1 sphere, 2 cylinder, 3 radiused line, 4 box
-    f32  position[3]
-    f32  dimensions[3]
-    u32  padding[2]
+    u32  shape                    0 model, 1 cylinder, 2 sphere, 3 line with a radius
+    f32  a[3]
+    f32  b[3]
+    f32  radius
+    f32  height
 
 optional string  placementBmp
 if method == 2:
@@ -230,6 +231,18 @@ radius = meanRadius - (meanRadius - minRadius) * radiusVariation / 128
 The tree's model has the name of its type. Scale it so that it is `height` tall and
 `2 * radius` wide. Far away the game draws the billboard texture instead, using the part
 from `uLeft` to `uRight` and `vBottom` to `vTop`, with the trunk at `uCenter`.
+
+The collision shapes are relative to the foot of the tree:
+
+| Shape    | Meaning                                                              | Grows with the tree |
+|----------|----------------------------------------------------------------------|---------------------|
+| Model    | The triangles of the tree's model, at the size they are stored       | No                  |
+| Cylinder | Upright, from `a` up to `height` above it. 16 sides, open at the ends | No                 |
+| Sphere   | Centre `a`                                                           | Yes                 |
+| Line     | From `a` to `b`, `radius` thick, with round ends                     | Yes                 |
+
+For shapes that grow, multiply `a` and `b` by `height / meanHeight` and the shape's radius by
+`radius / meanRadius`, using the tree's own height and radius.
 
 With `usePlanarLighting`, normals point straight out from the trunk, and vertices whose own
 normal points down only get ambient light.
