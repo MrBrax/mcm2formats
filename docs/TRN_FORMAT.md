@@ -4,7 +4,7 @@ A `.trn` file holds a track's terrain: a height grid stored as a quadtree of 16Ã
 pieces, and the textures laid over it. Every [ENV archive](ENV_FORMAT.md) contains one.
 
 This page describes version 5, used by Motocross Madness 2. The layout was checked by
-decoding all 51 retail tracks. All integers and floats are little-endian.
+decoding all 51 retail tracks and six player-made ones. All integers and floats are little-endian.
 
 ## 1. File order
 
@@ -178,11 +178,12 @@ both odd:
 ```
 u32  width            256
 u32  height           256
-u32  format           22 (RGB555)
-...                   mip table and data, see the texture page
+u32  format           22 in retail tracks, 3 in the player-made ones
+...                   image data
 ```
 
-The rest is a [mip table](TEXTURE_FORMAT.md#mipmaps) with 9 levels. Row 0 of a terrain
+The format and image data are those of [other textures](TEXTURE_FORMAT.md). Format 22 is
+compressed RGB555 with 9 mip levels. Format 3 is raw RGB565, always 131,072 bytes. Row 0 of a terrain
 texture is its **south** edge.
 
 Each tile is covered by the 4Ã—4 textures in its node, ordered like child slots: west to

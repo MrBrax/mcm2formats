@@ -2,7 +2,7 @@
 
 Most textures in the game's `.RES` and `.TEX` archives end in `.tga` but use the game's own
 format. A few are ordinary Targa files. This page was checked by decoding all 874 textures
-that the archives and tracks use.
+that the archives and tracks use, and those in six player-made tracks.
 
 To tell them apart, look at the third byte. In the game's format it is always 0, because
 the file starts with a `u32` below 31. In a Targa file it is the image type, which is not 0.
@@ -19,27 +19,31 @@ u8   paletteName[nameLen]     empty unless the format uses a palette
 ...                           image data
 ```
 
-| Format                     | Pixels                                      |
-|----------------------------|---------------------------------------------|
-| `0x02` `0x07` `0x11` `0x16`| RGB555                                      |
-| `0x03` `0x08` `0x12` `0x17`| RGB565                                      |
-| `0x0A` `0x0D` `0x19` `0x1C`| ARGB1555                                    |
-| `0x0B` `0x0E` `0x1A` `0x1D`| ARGB4444                                    |
-| `0x01` `0x09` `0x10` `0x18`| 24-bit, stored B, G, R                      |
-| `0x0C` `0x0F` `0x1B` `0x1E`| 32-bit, stored B, G, R, A                   |
-| `0x04` `0x06` `0x13` `0x15`| 8-bit palette index                         |
+The format gives both the pixels and how they are stored:
+
+| Pixels                    | Raw    | Compressed | Raw, mipmaps | Compressed, mipmaps |
+|---------------------------|--------|------------|--------------|---------------------|
+| 24-bit, stored B, G, R    | `0x01` | `0x09`     | `0x10`       | `0x18`              |
+| RGB555                    | `0x02` | `0x07`     | `0x11`       | `0x16`              |
+| RGB565                    | `0x03` | `0x08`     | `0x12`       | `0x17`              |
+| 8-bit palette index       | `0x04` | `0x06`     | `0x13`       | `0x15`              |
+| ARGB1555                  | `0x0D` | `0x0A`     | `0x1C`       | `0x19`              |
+| ARGB4444                  | `0x0E` | `0x0B`     | `0x1D`       | `0x1A`              |
+| 32-bit, stored B, G, R, A | `0x0F` | `0x0C`     | `0x1E`       | `0x1B`              |
+
+The table comes from the game's code. The files checked only use `0x03`, `0x07`, `0x0B`,
+`0x16`, `0x19` and `0x1A`.
 
 Rows run from top to bottom.
 
 ## 2. Image data {#mipmaps}
 
-The data starts with a `u32` size. There are two layouts:
+**Raw.** Just the pixels, with no size in front.
 
-**One image.** The size covers everything to the end of the file. The block that starts at
-the size field is the image, and the size doubles as the 4-byte header of the
-[compressed stream](#lzw-compression).
+**Compressed.** One [compressed stream](#lzw-compression). Its 4-byte header is the length
+of the stream, header included.
 
-**Mipmaps.** The size is that of a table of `u32` values, counting itself, so a 9-level
+**Compressed, mipmaps.** The data starts with a `u32` size, which is that of a table of `u32` values, counting itself, so a 9-level
 texture has a table of 40 bytes. The levels follow the table, smallest first. Each value
 after the size gives the end of one level, counted from that value's own position:
 
@@ -48,8 +52,9 @@ levels = size / 4 - 1
 end[i] = position of value i + value i
 ```
 
-In both layouts an image is raw if its stored length equals its decoded length, and
-compressed otherwise.
+A level is raw if its stored length equals its decoded length, and compressed otherwise.
+
+**Raw, mipmaps.** Not seen in any file, so the layout is unknown.
 
 ## 3. Transparency
 
@@ -84,6 +89,9 @@ Unlike most LZW formats the code length never grows by itself, only through `0x1
 first code of a stream, and the first after a reset, is a plain byte and adds no entry.
 The decoded size is not in the stream; it follows from the format that contains it.
 
+Files saved by some versions of the track editor end up to two bytes early. The game stops
+at the end code without checking the length, so treat the missing bytes as zero.
+
 ```python
 def lzw_decompress(src, size):
     out = bytearray()
@@ -110,7 +118,7 @@ def lzw_decompress(src, size):
                 table[0x103 + len(table)] = prev + entry[:1]
             out += entry
             prev = entry
-    return bytes(out[:size])
+    return bytes(out[:size]).ljust(size, b"\0")
 ```
 
 The decoder is short rather than fast. The viewer's

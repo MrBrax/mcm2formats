@@ -1,8 +1,9 @@
 # SLB, SLT: models
 
 Models are called "soultrees". `.slt` is the text version written by the original export
-tools and `.slb` is the same data compiled to binary. Scene files always name the `.slt`,
-but the archives hold mostly `.slb` files, so look for both.
+tools and `.slb` is the same data compiled to binary. Scene files name the `.slt`,
+sometimes with a folder in front. The game drops the folder and extension, then looks for
+the `.slb` first and the `.slt` second.
 
 The layouts were checked against all 391 `.slb` files of the retail game, which they
 consume exactly.

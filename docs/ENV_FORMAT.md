@@ -118,6 +118,10 @@ Models, skies, sounds and most textures are not in the ENV. The SCN refers to th
 file name: see [textures](TEXTURE_FORMAT.md), [models](MODEL_FORMAT.md),
 [animation](ANIMATION_FORMAT.md) and [skies](SKY_FORMAT.md).
 
+Player-made tracks do carry such files, often over a hundred. If a track and the game have a
+file with the same name, the game uses the one from the archive it loaded last, which is the
+track's.
+
 ## 3. SCN: scene description
 
 INI-style text with CRLF line endings.
