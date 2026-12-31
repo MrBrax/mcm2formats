@@ -1,7 +1,7 @@
 // TRN version 5: terrain heights and textures.
 import { Reader } from "./bytes.js";
 import { unpack } from "./lzw.js";
-import { largestMip, toRgba } from "./texture.js";
+import { readPixels, textureFormat, toRgba } from "./texture.js";
 
 const NO_TEXTURE = 0xfffe;
 export const LEAF = 16;       // cells along one side of a leaf
@@ -91,10 +91,10 @@ export function buildTerrain(trn, width, breadth) {
 
 // Full-size RGBA of one 256 x 256 terrain texture. Row 0 is the south edge.
 export function terrainTexture(trn, index) {
-  const at = trn.textureOffsets[index];
-  const end = index + 1 < trn.textureOffsets.length ? trn.textureOffsets[index + 1] : trn.bytes.length;
-  const raw = unpack(largestMip(trn.bytes, at + 12, end), TEX * TEX * 2);
-  return toRgba("rgb555", raw, TEX * TEX);
+  const r = new Reader(trn.bytes, trn.textureOffsets[index]);
+  const width = r.u32(), height = r.u32(), format = textureFormat(r.u32());
+  if (width !== TEX || height !== TEX || format.kind === "pal8") throw new Error("this kind of terrain texture is not supported");
+  return toRgba(format.kind, readPixels(trn.bytes, r.pos, format, TEX, TEX), TEX * TEX);
 }
 
 // The 4 x 4 textures of a tile with their borders removed: 960 x 960.

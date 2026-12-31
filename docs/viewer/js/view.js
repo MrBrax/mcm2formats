@@ -301,35 +301,34 @@ export class View {
     });
   }
 
-  // Five quads around the camera. The sides only cover the upper half; below the horizon the
-  // average colour of their lowest row is used.
+  // Five quads around the camera. Most skies end at the horizon; below that the average colour
+  // of the sides' lowest row is used.
   #buildSky(sky) {
     this.sky = Boolean(sky);
     if (!sky) return;
-    const side = (corner) => {
-      const p = [], uv = [];
-      for (const [u, y] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { p.push(...corner(u, y)); uv.push(u, 1 - y); }
-      return [p, uv, [0, 1, 2, 0, 2, 3]];
-    };
+    const face = (corner) => ({ left, top, right, bottom }) =>
+      [[left, bottom], [right, bottom], [right, top], [left, top]].flatMap(([u, v]) => corner(u, v));
     const low = [0, 0, 0];
     let pixels = 0;
     for (const name of ["north", "south", "east", "west"]) {
+      if (!sky[name]) continue;
       const { width, height, rgba } = sky[name];
       for (let i = width * (height - 1) * 4; i < width * height * 4; i += 4, pixels++) for (let c = 0; c < 3; c++) low[c] += rgba[i + c];
     }
-    this.belowSky = new THREE.Color(...low.map((v) => v / pixels / 255));
-    // North is -Z here. Corners are given for u = 0..1 as seen from inside.
+    this.belowSky = new THREE.Color(...low.map((v) => v / Math.max(pixels, 1) / 255));
+    // North is -Z here. u and v run from the top left of a face as seen from inside; for the
+    // top face that is its south-west corner.
     const faces = {
-      north: side((u, y) => [u * 2 - 1, y, -1]), south: side((u, y) => [1 - u * 2, y, 1]),
-      east: side((u, y) => [1, y, u * 2 - 1]), west: side((u, y) => [-1, y, 1 - u * 2]),
-      top: [[-1, 1, 1, 1, 1, 1, 1, 1, -1, -1, 1, -1], [0, 0, 1, 0, 1, 1, 0, 1], [0, 1, 2, 0, 2, 3]],
+      north: face((u, v) => [u * 2 - 1, 1 - v * 2, -1]), south: face((u, v) => [1 - u * 2, 1 - v * 2, 1]),
+      east: face((u, v) => [1, 1 - v * 2, u * 2 - 1]), west: face((u, v) => [-1, 1 - v * 2, 1 - u * 2]),
+      top: face((u, v) => [u * 2 - 1, 1, 1 - v * 2]),
     };
-    for (const [name, [p, uv, idx]] of Object.entries(faces)) {
+    for (const [name, corners] of Object.entries(faces)) {
       if (!sky[name]) continue;
       const g = new THREE.BufferGeometry();
-      g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
-      g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-      g.setIndex(idx);
+      g.setAttribute("position", new THREE.Float32BufferAttribute(corners(sky[name].area), 3));
+      g.setAttribute("uv", new THREE.Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 0], 2));
+      g.setIndex([0, 1, 2, 0, 2, 3]);
       this.skyScene.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: this.#texture(sky[name], { edges: true }), side: THREE.DoubleSide, depthTest: false, depthWrite: false })));
     }
   }

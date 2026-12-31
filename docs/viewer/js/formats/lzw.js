@@ -50,7 +50,8 @@ export function lzwDecompress(src, expectedSize) {
     prev = code;
     prevFirst = cur;
   }
-  if (written !== expectedSize) throw new Error(`decompressed ${written} bytes, expected ${expectedSize}`);
+  // Some versions of the track editor lose the last byte or two of a block. The game stops at
+  // the end code without checking the length, so whatever is missing stays zero here.
   return out;
 }
 

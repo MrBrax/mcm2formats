@@ -27,17 +27,15 @@ export class Library {
   add(name, bytes) { this.archives.set(name.toUpperCase(), new Rs2Archive(name, bytes)); }
   get complete() { return GAME_ARCHIVES.every((n) => this.archives.has(n)); }
 
+  // Player-made tracks carry their own models, textures and skies. The track's archive comes
+  // first because the game lets the archive it loaded last replace files with the same name.
   // Stadium archives reuse the same file names, so they are only searched when a scene asks
   // for them by name.
-  find(name, extra = []) {
+  find(name, env, extra = []) {
     const listed = extra.map((n) => this.archives.get(n.toUpperCase())).filter(Boolean);
     const shared = [...this.archives].filter(([n]) => !n.endsWith(".TEX")).map(([, a]) => a);
-    for (const archive of [...listed, ...shared]) if (archive.has(name)) return { archive, name };
+    for (const archive of [env, ...listed, ...shared]) if (archive.has(name)) return { archive, name };
     return null;
-  }
-  read(name, extra) {
-    const hit = this.find(name, extra);
-    return hit && hit.archive.read(name);
   }
 }
 
@@ -47,9 +45,11 @@ export function buildScene(library, envName, envBytes, progress = () => {}) {
   const scnBytes = only("scn"), trnBytes = only("trn");
   if (!scnBytes || !trnBytes) throw new Error(`${envName} has no scene or terrain file`);
   const scn = new Ini(scnBytes);
+  const extra = listSections(scn, "ResourceFiles");
+  const find = (name) => library.find(name, env, extra);
   const ctx = {
-    library, env, scn,
-    extra: listSections(scn, "ResourceFiles"),
+    library, env, scn, find,
+    read: (name) => find(name)?.archive.read(name) ?? null,
     textures: {}, models: {}, missing: new Set(),
   };
 
@@ -126,7 +126,7 @@ function readDetail(ctx) {
 // ---- Textures --------------------------------------------------------------------------
 
 function readImage(ctx, name) {
-  const hit = ctx.library.find(name, ctx.extra);
+  const hit = ctx.find(name);
   if (!hit) return null;
   return decodeTexture(hit.archive.read(name), (palette) => hit.archive.read(palette));
 }
@@ -179,17 +179,18 @@ function spreadColors(width, height, rgba) {
 const flipZ = (src) => { const out = new Float32Array(src); for (let i = 2; i < out.length; i += 3) out[i] = -out[i]; return out; };
 const flipWinding = (src) => { const out = new src.constructor(src); for (let i = 0; i < out.length; i += 3) { out[i + 1] = src[i + 2]; out[i + 2] = src[i + 1]; } return out; };
 
-// Scenes name models .slt, but the game ships most of them compiled as .slb.
+// Scenes name models .slt, sometimes with a folder in front. The game drops both the folder and
+// the extension, then looks for a compiled .slb before an .slt.
 function addModel(ctx, name) {
-  const base = name.replace(/\.[^.]*$/, ""), key = base.toLowerCase();
+  const base = name.replace(/^.*[\\/:]/, "").replace(/\.[^.]*$/, ""), key = base.toLowerCase();
   if (key in ctx.models) return ctx.models[key] && key;
-  const file = [name, base + ".slb", base + ".slt"].find((n) => ctx.library.find(n, ctx.extra));
+  const file = [base + ".slb", base + ".slt"].find((n) => ctx.find(n));
   if (!file) {
     if (ctx.library.archives.size) ctx.missing.add(name);
     ctx.models[key] = null;
     return null;
   }
-  const model = parseModel(file, ctx.library.read(file, ctx.extra));
+  const model = parseModel(file, ctx.read(file));
   ctx.models[key] = {
     name: base,
     objects: model.objects,
@@ -242,13 +243,13 @@ function readAnimations(ctx) {
     const mcfName = scn.get(s, "MCF");
     let name = scn.get(s, "SLT"), motion = null;
     if (mcfName) {
-      const bytes = library.read(mcfName, ctx.extra);
+      const bytes = ctx.read(mcfName);
       if (!bytes) { if (library.archives.size) ctx.missing.add(mcfName); continue; }
       const mcf = parseMcf(bytes);
       name = mcf.model;
       const wanted = scn.get(s, "MotionToPlay1").toLowerCase();
       const chosen = mcf.motions.find((m) => m.name.toLowerCase() === wanted) ?? mcf.motions[0];
-      const mot = chosen && library.read(chosen.file, ctx.extra);
+      const mot = chosen && ctx.read(chosen.file);
       if (mot) motion = { ...parseMot(mot), fps: chosen.fps };
       else if (chosen) ctx.missing.add(chosen.file);
     }
@@ -267,7 +268,7 @@ function readAnimations(ctx) {
 function readPath(ctx, s) {
   const name = ctx.scn.get(s, "VUE");
   if (!name) return null;
-  const bytes = ctx.library.read(name, ctx.extra);
+  const bytes = ctx.read(name);
   if (!bytes) { if (ctx.library.archives.size) ctx.missing.add(name); return null; }
   const keys = parseVue(bytes);
   if (keys.length < 2) return null;
@@ -344,7 +345,7 @@ function billboard(ctx, v) {
 function readSky(ctx) {
   const name = ctx.scn.get("Environment", "CubeFile");
   if (!name) return null;
-  const bytes = ctx.library.read(name, ctx.extra);
+  const bytes = ctx.read(name);
   if (!bytes) { if (ctx.library.archives.size) ctx.missing.add(name); return null; }
   return parseCub(bytes);
 }

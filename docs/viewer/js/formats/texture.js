@@ -3,16 +3,23 @@
 import { Reader, cString } from "./bytes.js";
 import { unpack } from "./lzw.js";
 
-const group = (kind, bytes, codes) => codes.map((c) => [c, { kind, bytes }]);
+// Each pixel format has four codes: raw, compressed, raw with mipmaps, compressed with mipmaps.
+const group = (kind, bytes, codes) => codes.map((c, i) => [c, { kind, bytes, compressed: (i & 1) === 1, mipmaps: i > 1 }]);
 const FORMATS = new Map([
   ...group("rgb555", 2, [0x02, 0x07, 0x11, 0x16]),
   ...group("rgb565", 2, [0x03, 0x08, 0x12, 0x17]),
-  ...group("argb1555", 2, [0x0a, 0x0d, 0x19, 0x1c]),
-  ...group("argb4444", 2, [0x0b, 0x0e, 0x1a, 0x1d]),
+  ...group("argb1555", 2, [0x0d, 0x0a, 0x1c, 0x19]),
+  ...group("argb4444", 2, [0x0e, 0x0b, 0x1d, 0x1a]),
   ...group("rgb888", 3, [0x01, 0x09, 0x10, 0x18]),
-  ...group("argb8888", 4, [0x0c, 0x0f, 0x1b, 0x1e]),
+  ...group("argb8888", 4, [0x0f, 0x0c, 0x1e, 0x1b]),
   ...group("pal8", 1, [0x04, 0x06, 0x13, 0x15]),
 ]);
+
+export function textureFormat(code) {
+  const format = FORMATS.get(code);
+  if (!format) throw new Error(`texture format 0x${code.toString(16)} is not supported`);
+  return format;
+}
 
 const x4 = (v) => (v << 4) | v;
 const x5 = (v) => (v << 3) | (v >> 2);
@@ -35,21 +42,32 @@ export function toRgba(kind, raw, count, palette) {
   return out;
 }
 
-// The size field that follows a texture's header covers either one image, or a table of mip
-// ends counted from the slot that holds them, smallest mip first. A compressed block starts
-// with a 4-byte header; for a single image the size field itself is that header.
-export function largestMip(bytes, sizePos, end) {
-  const r = new Reader(bytes, sizePos);
-  const tableSize = r.u32();
-  if (sizePos + tableSize === end) return bytes.subarray(sizePos, end);
-  const mips = tableSize / 4 - 1;
-  let start = sizePos + tableSize, stop = start;
+// Finds the full-size image of a texture whose data starts at `pos`, as [start, end]:
+//   raw                      just the pixels
+//   compressed               one compressed block, which starts with its own size
+//   compressed with mipmaps  a table of mip ends, each counted from the slot that holds it,
+//                            then the mips, smallest first
+export function findImage(bytes, pos, format, size) {
+  const r = new Reader(bytes, pos);
+  if (!format.compressed && !format.mipmaps) return [pos, pos + size];
+  if (!format.compressed) throw new Error("uncompressed textures with mipmaps are not supported");
+  const first = r.u32();
+  if (!format.mipmaps) return [pos, pos + first];
+  const mips = first / 4 - 1;
+  let start = pos + first, stop = start;
   for (let i = 0; i < mips; i++) {
     const slot = r.pos;
     start = stop;
     stop = slot + r.u32();
   }
-  return bytes.subarray(start, stop);
+  return [start, stop];
+}
+
+export function readPixels(bytes, pos, format, width, height) {
+  const size = width * height * format.bytes;
+  const [start, end] = findImage(bytes, pos, format, size);
+  if (end > bytes.length) throw new Error("the texture ends early");
+  return unpack(bytes.subarray(start, end), size);
 }
 
 // loadFile(name) returns the bytes of a palette stored next to the texture.
@@ -58,13 +76,11 @@ export function decodeTexture(bytes, loadFile) {
   // format starts with a u32 below 0x1F, so both of those bytes are zero.
   if (bytes[2] !== 0) return decodeTga(bytes);
   const r = new Reader(bytes);
-  const code = r.u32();
-  const format = FORMATS.get(code);
-  if (!format) throw new Error(`unknown texture format 0x${code.toString(16)}`);
+  const format = textureFormat(r.u32());
   r.skip(4);
   const width = r.u32(), height = r.u32();
   const paletteName = cString(r.take(r.u32()));
-  const raw = unpack(largestMip(bytes, r.pos, bytes.length), width * height * format.bytes);
+  const raw = readPixels(bytes, r.pos, format, width, height);
   let palette = null;
   if (format.kind === "pal8") {
     const file = loadFile && loadFile(paletteName);
