@@ -7,7 +7,7 @@ export function parseMcf(bytes) {
   const motions = [];
   for (let i = 1; i <= ini.num("General info", "NumberOfMotions"); i++) {
     const s = `MOTION ${i}`;
-    motions.push({ name: ini.get(s, "NAME"), file: ini.get(s, "VUE"), fps: ini.num(s, "FPS", 15) });
+    motions.push({ name: ini.get(s, "NAME"), file: ini.get(s, "VUE"), fps: ini.num(s, "FPS", 15), loops: ini.bool(s, "Looping") });
   }
   return { model: ini.get("General info", "SLTFile"), motions };
 }

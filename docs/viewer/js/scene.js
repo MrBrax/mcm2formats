@@ -256,7 +256,11 @@ function readAnimations(ctx) {
       const wanted = scn.get(s, "MotionToPlay1").toLowerCase();
       const chosen = mcf.motions.find((m) => m.name.toLowerCase() === wanted) ?? mcf.motions[0];
       const mot = chosen && ctx.read(chosen.file);
-      if (mot) motion = { ...parseMot(mot), fps: chosen.fps };
+      if (mot) motion = {
+        ...parseMot(mot), fps: chosen.fps, loops: chosen.loops,
+        // The race starts motions with AutomaticSequence=F. Until then they wait on the first frame.
+        plays: scn.bool(s, "AutomaticSequence", true), blends: scn.bool(s, "UseBlendedKeys", true),
+      };
       else if (chosen) ctx.missing.add(chosen.file);
     }
     const model = name && addModel(ctx, name);

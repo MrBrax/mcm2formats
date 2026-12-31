@@ -11,16 +11,22 @@ export function multiply(a, b) {
   return out;
 }
 
+// Motions that do not loop stop on their last frame.
+function frameAt({ fps, frames, loops, plays }, seconds) {
+  if (!plays) return 0;
+  return loops ? (seconds * fps) % frames : Math.min(seconds * fps, frames - 1);
+}
+
 // One matrix per object of a model, relative to the model. Objects without a track stay in
 // their rest position.
 export function objectMatrices(model, motion, seconds) {
-  const at = motion ? (seconds * motion.fps) % motion.frames : 0;
+  const at = motion ? frameAt(motion, seconds) : 0;
   const f0 = Math.floor(at), f1 = motion ? (f0 + 1) % motion.frames : 0, k = at - f0;
   const local = model.objects.map((o, i) => {
     const t = motion?.tracks.get(i);
     if (!t) return placement(o.translation);
     // Skip blending across the end of the loop when the ends are not the same.
-    const blend = f1 > f0 ? k : 0;
+    const blend = f1 > f0 && motion.blends ? k : 0;
     const v = Array.from({ length: 9 }, (_, n) => t[f0 * 9 + n] + (t[f1 * 9 + n] - t[f0 * 9 + n]) * blend);
     return placement(v.slice(6, 9), v.slice(0, 3), v.slice(3, 6));
   });

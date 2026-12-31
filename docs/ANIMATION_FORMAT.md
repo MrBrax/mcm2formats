@@ -22,8 +22,17 @@ FrameCount=151
 Looping=0
 ```
 
-The scene picks a motion by name with `MotionToPlay1`. Despite its name, the `VUE` key
-refers to a MOT file.
+Despite its name, the `VUE` key refers to a MOT file. `FPS` is 15 when missing. A motion with
+`Looping` off, or without the key, plays once and stops on its last frame. Yes and no are
+written in many ways: `yes`, `no`, `0`, `FALSE`.
+
+These scene keys control a motion:
+
+| Key                 | Default | Meaning                                                       |
+|---------------------|---------|---------------------------------------------------------------|
+| `MotionToPlay1`     |         | Name of the motion to play                                    |
+| `AutomaticSequence` | `T`     | `F`: wait on the first frame. The race then starts the man with the board (`30SecMan`) in its code |
+| `UseBlendedKeys`    | `T`     | `F`: jump from frame to frame instead of blending between them |
 
 ## 2. MOT: motion
 
@@ -41,8 +50,6 @@ u8   trailer[256]
 
 The X axis is `cross(yAxis, zAxis)`. Objects that are not listed keep the position they have
 in the [model](MODEL_FORMAT.md).
-
-How the game treats the `Looping` key has not been checked. The viewer repeats every motion.
 
 ## 3. VUE: path
 
