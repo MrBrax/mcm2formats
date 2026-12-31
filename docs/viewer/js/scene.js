@@ -212,18 +212,19 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 const unit = (a) => { const l = Math.hypot(...a); return l > 0 ? a.map((v) => v / l) : null; };
 
 // Column-major matrix for an object facing `look`, mirrored into right-handed space.
-export function placement(position, look, up, scale = 1) {
+export function placement(position, look, up) {
   const z = unit(look ?? [0, 0, 1]) ?? [0, 0, 1];
   const x = unit(cross(unit(up ?? [0, 1, 0]) ?? [0, 1, 0], z)) ?? [1, 0, 0];
   const y = cross(z, x);
   return [
-    x[0] * scale, x[1] * scale, -x[2] * scale, 0,
-    y[0] * scale, y[1] * scale, -y[2] * scale, 0,
-    -z[0] * scale, -z[1] * scale, z[2] * scale, 0,
+    x[0], x[1], -x[2], 0,
+    y[0], y[1], -y[2], 0,
+    -z[0], -z[1], z[2], 0,
     position[0], position[1], -position[2], 1,
   ];
 }
 
+// Scenes also give objects a Scale, but the game never reads it.
 function readStaticModels(ctx) {
   const { scn } = ctx, out = [];
   for (let i = 1; i <= scn.num("StaticModels", "NumberOfStaticModels"); i++) {
@@ -231,7 +232,7 @@ function readStaticModels(ctx) {
     if (!name) continue;
     const model = addModel(ctx, name);
     if (!model) continue;
-    out.push({ model, lit: scn.bool(s, "UseLighting", true), matrix: placement(scn.vec3(s, "Position", [0, 0, 0]), scn.vec3(s, "LookVector"), scn.vec3(s, "UpVector"), scn.num(s, "Scale", 1)) });
+    out.push({ model, lit: scn.bool(s, "UseLighting", true), matrix: placement(scn.vec3(s, "Position", [0, 0, 0]), scn.vec3(s, "LookVector"), scn.vec3(s, "UpVector")) });
   }
   return out;
 }
@@ -258,7 +259,7 @@ function readAnimations(ctx) {
     const position = scn.vec3(s, "Position") ?? scn.vec3(s, "Offset") ?? [0, 0, 0];
     out.push({
       model, motion, lit: scn.bool(s, "UseLighting", true),
-      matrix: placement(position, scn.vec3(s, "LookVector"), scn.vec3(s, "UpVector"), scn.num(s, "Scale", 1)),
+      matrix: placement(position, scn.vec3(s, "LookVector"), scn.vec3(s, "UpVector")),
       path: readPath(ctx, s),
     });
   }

@@ -144,7 +144,7 @@ INI-style text with CRLF line endings.
 | `[Sounds]`, `[StaticSound<n>]`   | `CrowdPresent`, `NumStaticSounds`; `Position`, `SoundResourceFile`, distances, looping |
 | `[TerrainZone<n>]`               | Up to 8 zones: `SurfaceFriction`, `SurfaceDrag`, `SurfaceTraction`, `GenerateDust`, `GenerateDirt` |
 | `[Animations]`, `[Animation<n>]` | `NumberOfAnimations`; model (`SLT` or `MCF`), `AnimationType`, `VUE` path, `FPS`, placement, sound |
-| `[StaticModels]`, `[Model<n>]`   | `NumberOfStaticModels`; `SLT`, `Position`, `LookVector`, `UpVector`, `Scale`, sound |
+| `[StaticModels]`, `[Model<n>]`   | `NumberOfStaticModels`; `SLT`, `Position`, `LookVector`, `UpVector`, `Scale` (ignored by the game), sound |
 | `[ResourceFiles]`, `[Stadium]`   | Supercross and Tag only: stadium `.tex` files; `.seg` file with the stadium's collision outline, and its placement |
 
 `LookVector` and `UpVector` are not always unit length. Normalise them before use.

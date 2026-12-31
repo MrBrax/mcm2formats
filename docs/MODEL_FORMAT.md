@@ -97,13 +97,16 @@ The object list gives a vertex **count** here, but the **first vertex** in an SL
 
 ## 3. Placing models
 
-The scene gives each model a `Position`, `LookVector`, `UpVector` and `Scale`:
+The scene gives each model a `Position`, `LookVector` and `UpVector`:
 
 ```
 z = normalize(LookVector)
 x = normalize(cross(UpVector, z))
 y = cross(z, x)
-world = Position + Scale * (x * v.x + y * v.y + z * v.z)
+world = Position + x * v.x + y * v.y + z * v.z
 ```
+
+Scenes also give models a `Scale`, but the game never reads it. It is 1 almost everywhere;
+the stadiums in SX02 and TAG03 have 3, and would be far too big with it.
 
 Lit models use `texture * min(1, ambient + sun * max(0, dot(normal, toSun)))`.

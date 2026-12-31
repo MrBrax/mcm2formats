@@ -87,8 +87,7 @@ export function poseOf(scene, item, seconds) {
   let matrix = item.matrix;
   if (item.path) {
     item.follow ??= new Path(item.path, scene.terrain);
-    const scale = Math.hypot(matrix[0], matrix[1], matrix[2]);
-    matrix = multiply(item.follow.matrix(seconds), [scale, 0, 0, 0, 0, scale, 0, 0, 0, 0, scale, 0, item.matrix[12], item.matrix[13], item.matrix[14], 1]);
+    matrix = multiply(item.follow.matrix(seconds), [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, item.matrix[12], item.matrix[13], item.matrix[14], 1]);
   }
   return { matrix, objects: item.motion ? objectMatrices(model, item.motion, seconds) : model.objects.map(() => IDENTITY) };
 }
