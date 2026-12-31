@@ -97,18 +97,21 @@ export function terrainTexture(trn, index) {
   return toRgba(format.kind, readPixels(trn.bytes, r.pos, format, TEX, TEX), TEX * TEX);
 }
 
-// The 4 x 4 textures of a tile with their borders removed: 960 x 960.
+// The 4 x 4 textures of a tile joined into one image. Neighbours repeat 8 pixels of each other;
+// that is cut away where two of the textures meet, but kept around the outside. There it holds
+// the next tile's pixels, which filtering needs to blend one tile into the next.
+const INNER = TEX - BORDER * 2, IMAGE = INNER * 4 + BORDER * 2;
+export const TILE_UV = { offset: BORDER / IMAGE, scale: (INNER * 4) / IMAGE }; // a tile's ground within its image
+
 export function tileTexture(trn, tile, cache = new Map()) {
-  const inner = TEX - BORDER * 2, size = inner * 4;
-  const rgba = new Uint8Array(size * size * 4);
+  const rgba = new Uint8Array(IMAGE * IMAGE * 4);
+  const start = (n) => (n === 0 ? 0 : BORDER), end = (n) => (n === 3 ? TEX : TEX - BORDER);
   tile.textures.forEach((id, slot) => {
     if (id < 0) return;
     if (!cache.has(id)) cache.set(id, terrainTexture(trn, id));
-    const src = cache.get(id), row = slot >> 2, col = slot & 3;
-    for (let y = 0; y < inner; y++) {
-      const s = ((y + BORDER) * TEX + BORDER) * 4;
-      rgba.set(src.subarray(s, s + inner * 4), ((row * inner + y) * size + col * inner) * 4);
-    }
+    const src = cache.get(id), row = slot >> 2, col = slot & 3, from = start(col), to = end(col);
+    for (let y = start(row); y < end(row); y++)
+      rgba.set(src.subarray((y * TEX + from) * 4, (y * TEX + to) * 4), ((row * INNER + y) * IMAGE + col * INNER + from) * 4);
   });
-  return { width: size, height: size, rgba };
+  return { width: IMAGE, height: IMAGE, rgba };
 }

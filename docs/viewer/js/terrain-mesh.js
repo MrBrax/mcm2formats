@@ -1,4 +1,5 @@
 // Terrain geometry, shared by the viewer and the exporters.
+import { TILE_UV } from "./formats/trn.js";
 
 export const CHUNK = 128; // cells along one side of a drawn piece
 
@@ -24,7 +25,7 @@ export function gridVertices(t, x0, z0, cells, step = 1) {
     const x = x0 + i * step, z = z0 + j * step, at = z * t.columns + x;
     positions[n * 3] = x * t.scale; positions[n * 3 + 1] = t.heights[at]; positions[n * 3 + 2] = -z * t.scale;
     normals[n * 3] = t.normals[at * 3] / 127; normals[n * 3 + 1] = t.normals[at * 3 + 1] / 127; normals[n * 3 + 2] = -t.normals[at * 3 + 2] / 127;
-    uvs[n * 2] = (x - tx) / tile; uvs[n * 2 + 1] = (z - tz) / tile;
+    uvs[n * 2] = TILE_UV.offset + ((x - tx) / tile) * TILE_UV.scale; uvs[n * 2 + 1] = TILE_UV.offset + ((z - tz) / tile) * TILE_UV.scale;
   }
   return { positions, normals, uvs };
 }
