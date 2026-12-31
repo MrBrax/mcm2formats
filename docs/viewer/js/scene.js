@@ -12,9 +12,10 @@ import { parseModel } from "./formats/model.js";
 import { parseMcf, parseMot, parseVue } from "./formats/motion.js";
 import { parseTdf, parseWpt } from "./formats/route.js";
 import { decodeTexture } from "./formats/texture.js";
+import { buildCollision, COLLISION_ARCHIVE } from "./collision.js";
 
 // Archives the viewer reads. Audio, bikes, fonts and engine data are not needed.
-export const GAME_ARCHIVES = ["ECO.RES", "GLOBAL.RES", "MODELS.RES", "MODELTGA.RES", "OBJECTS.RES", "PROCVUE.RES", "SKIES.RES"];
+export const GAME_ARCHIVES = ["COLSEG.RES", "ECO.RES", "GLOBAL.RES", "MODELS.RES", "MODELTGA.RES", "OBJECTS.RES", "PROCVUE.RES", "SKIES.RES"];
 export const isGameArchive = (name) => GAME_ARCHIVES.includes(name.toUpperCase()) || /\.tex$/i.test(name);
 
 // Fog and view distance from the game: the far plane is 256 + 512 * visibility, where the
@@ -60,7 +61,8 @@ export function buildScene(library, envName, envBytes, progress = () => {}) {
   const instances = readStaticModels(ctx);
   const animated = readAnimations(ctx);
   progress("Reading trees");
-  const trees = readTrees(ctx, only("esb"));
+  const esbBytes = only("esb"), esb = esbBytes && parseEsb(esbBytes);
+  const trees = esb && readTrees(ctx, esb);
   progress("Reading sky and routes");
 
   return {
@@ -69,6 +71,9 @@ export function buildScene(library, envName, envBytes, progress = () => {}) {
     eventType: scn.get("SceneInfo", "EventType"),
     files: env.names(),
     terrain, instances, animated, trees,
+    collision: buildCollision({
+      scn, instances, animated, esb, models: ctx.models, find: ctx.read, hasCollisionFiles: library.archives.has(COLLISION_ARCHIVE),
+    }),
     models: ctx.models,
     textures: ctx.textures,
     sky: readSky(ctx),
@@ -232,7 +237,7 @@ function readStaticModels(ctx) {
     if (!name) continue;
     const model = addModel(ctx, name);
     if (!model) continue;
-    out.push({ model, lit: scn.bool(s, "UseLighting", true), matrix: placement(scn.vec3(s, "Position", [0, 0, 0]), scn.vec3(s, "LookVector"), scn.vec3(s, "UpVector")) });
+    out.push({ model, lit: scn.bool(s, "UseLighting", true), collides: scn.bool(s, "Collision", true), matrix: placement(scn.vec3(s, "Position", [0, 0, 0]), scn.vec3(s, "LookVector"), scn.vec3(s, "UpVector")) });
   }
   return out;
 }
@@ -258,7 +263,7 @@ function readAnimations(ctx) {
     if (!model) continue;
     const position = scn.vec3(s, "Position") ?? scn.vec3(s, "Offset") ?? [0, 0, 0];
     out.push({
-      model, motion, lit: scn.bool(s, "UseLighting", true),
+      model, motion, file: mcfName || name, lit: scn.bool(s, "UseLighting", true),
       matrix: placement(position, scn.vec3(s, "LookVector"), scn.vec3(s, "UpVector")),
       path: readPath(ctx, s),
     });
@@ -282,15 +287,14 @@ function readPath(ctx, s) {
 
 // ---- Trees -----------------------------------------------------------------------------
 
-function readTrees(ctx, bytes) {
-  if (!bytes) return null;
-  const esb = parseEsb(bytes), t = ctx.terrain;
+function readTrees(ctx, esb) {
+  const t = ctx.terrain;
   const unitSize = Math.max(t.sizeX, t.sizeZ) / 65535;
   const slots = new Map();
   const types = [];
   esb.types.forEach((v, slot) => {
     slots.set(slot, types.length);
-    types.push({ name: v.name, height: v.meanHeight, radius: v.meanRadius, surfaces: treeSurfaces(ctx, v), billboard: billboard(ctx, v), trees: [] });
+    types.push({ name: v.name, height: v.meanHeight, radius: v.meanRadius, model: addModel(ctx, v.name + ".slt"), surfaces: treeSurfaces(ctx, v), billboard: billboard(ctx, v), trees: [] });
   });
   for (const tree of esb.trees) {
     const v = esb.types[tree.type];

@@ -140,6 +140,14 @@ function showGameState() {
   $("welcome-saved").hidden = !hasGame;
 }
 
+function collisionCount({ collision: c, trees }) {
+  const inTrees = c.trees.reduce((n, shapes, i) => n + (shapes.length ? trees.types[i].trees.length / 5 : 0), 0);
+  return c.fixed.length + c.moving.filter(Boolean).length + (c.walls?.count ?? 0) + inTrees;
+}
+function showCollisionNote() {
+  $("collision-files").hidden = !(data?.collision.incomplete && document.querySelector("[data-layer=collision]").checked);
+}
+
 const number = (n) => n.toLocaleString("en");
 
 function describe() {
@@ -147,7 +155,7 @@ function describe() {
   $("title").textContent = d.title || d.name;
   $("subtitle").textContent = [d.eventType, `${t.width} × ${t.breadth} tiles`, `${number(t.sizeX)} ft across`].filter(Boolean).join(" · ");
   document.title = `${d.title || d.name} · MCM2 track viewer`;
-  const counts = { models: d.instances.length + d.animated.length, trees: d.trees?.count ?? 0, routes: d.routes.length };
+  const counts = { models: d.instances.length + d.animated.length, trees: d.trees?.count ?? 0, routes: d.routes.length, collision: collisionCount(d) };
   for (const [k, n] of Object.entries(counts)) $("count-" + k).textContent = n ? number(n) : "none";
   $("sky-row").classList.toggle("off", !d.sky);
   $("fog-row").classList.toggle("off", !d.fog);
@@ -156,6 +164,7 @@ function describe() {
   missing.querySelector("summary").textContent = `${d.missing.length} file${d.missing.length === 1 ? "" : "s"} not found`;
   missing.querySelector("ul").replaceChildren(...d.missing.map((m) => el("li", { textContent: m.replace(/\s+/g, " ") })));
   $("needs-game").hidden = d.hasGameFiles;
+  showCollisionNote();
   for (const box of document.querySelectorAll("[data-export]")) if (box.dataset.export !== "terrain") box.closest("label").classList.toggle("off", !counts[box.dataset.export] || !d.hasGameFiles);
   clearSelection();
   listTracks();
@@ -222,7 +231,7 @@ $("mode-game").onclick = () => setMode(true);
 $("mode-overview").onclick = () => setMode(false);
 $("fog").onchange = (e) => view.setFog(e.target.checked);
 $("motion").onchange = (e) => { view.playing = e.target.checked; };
-for (const box of document.querySelectorAll("[data-layer]")) box.onchange = () => view.show(box.dataset.layer, box.checked);
+for (const box of document.querySelectorAll("[data-layer]")) box.onchange = () => { view.show(box.dataset.layer, box.checked); showCollisionNote(); };
 $("format").onchange = showExportOptions;
 $("export").onclick = exportTrack;
 $("selection-glb").onclick = () => exportSelected("glb");

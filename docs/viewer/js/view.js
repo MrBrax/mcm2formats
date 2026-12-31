@@ -11,6 +11,7 @@ THREE.ColorManagement.enabled = false;
 const EYE = 7;              // camera height at the start line, roughly a standing rider
 const TREE_MODEL_RANGE = 300; // beyond this, trees are drawn as the game's billboards
 const NO_FOG = 1e9;
+const COLLISION_COLOR = 0xff3b6b;
 
 const FOG_GLSL = `
 uniform vec3 fogColor; uniform float fogNear, fogFar;
@@ -79,6 +80,26 @@ void main() {
   gl_FragColor = vec4(withFog(c.rgb * vLight, vDepth), c.a);
 }`;
 
+const COLLISION_VERTEX = `
+varying float vDepth;
+void main() {
+  mat4 m = modelMatrix;
+  #ifdef USE_INSTANCING
+  m = m * instanceMatrix;
+  #endif
+  vec4 p = viewMatrix * m * vec4(position, 1.0);
+  vDepth = -p.z;
+  // Shapes are often simpler than the model they belong to and partly inside it. Moving them
+  // up to 4 feet straight towards the camera shows them, without shifting them on screen.
+  p.xyz *= 1.0 - min(4.0 / max(length(p.xyz), 0.01), 0.2);
+  gl_Position = projectionMatrix * p;
+}`;
+const COLLISION_FRAGMENT = `
+varying float vDepth;
+uniform vec3 color; uniform float opacity, fade;
+${FOG_GLSL}
+void main() { gl_FragColor = vec4(withFog(color, vDepth), opacity / max(vDepth / fade, 1.0)); }`;
+
 export class View {
   constructor(canvas) {
     this.canvas = canvas;
@@ -121,12 +142,13 @@ export class View {
     this.textures = new Map();
 
     this.layers = {};
-    for (const name of ["terrain", "models", "trees", "routes"]) this.scene.add((this.layers[name] = new THREE.Group()));
+    for (const name of ["terrain", "models", "trees", "routes", "collision"]) this.scene.add((this.layers[name] = new THREE.Group()));
     this.#buildTerrain(data.terrain);
     this.#buildModels(data);
     this.#buildTrees(data.trees);
     this.#buildRoutes(data.routes);
     this.#buildSky(data.sky);
+    this.collision = null;
     this.setFog(this.gameFog);
   }
 
@@ -251,12 +273,20 @@ export class View {
   }
   #placeholder;
 
+  // Position, direction and view distance of the camera, or null if it has hardly moved since `last`.
+  #viewpoint(last) {
+    const e = this.camera.matrixWorld.elements, px = e[12], py = e[13], pz = e[14], dx = -e[8], dy = -e[9], dz = -e[10];
+    const limit = this.gameFog && this.data.fog ? this.data.fog.far + 40 : Infinity;
+    if (last && Math.hypot(px - last[0], py - last[1], pz - last[2]) < 2 && dx * last[3] + dy * last[4] + dz * last[5] > 0.9995 && last[6] === limit) return null;
+    return [px, py, pz, dx, dy, dz, limit];
+  }
+
   // Picks which trees to draw, and in which form, whenever the camera has moved.
   #updateTrees() {
-    const e = this.camera.matrixWorld.elements, px = e[12], py = e[13], pz = e[14], dx = -e[8], dy = -e[9], dz = -e[10];
-    const limit = this.gameFog && this.data.fog ? this.data.fog.far + 40 : Infinity, last = this.treeView;
-    if (last && Math.hypot(px - last[0], py - last[1], pz - last[2]) < 2 && dx * last[3] + dy * last[4] + dz * last[5] > 0.9995 && last[6] === limit) return;
-    this.treeView = [px, py, pz, dx, dy, dz, limit];
+    const seen = this.#viewpoint(this.treeView);
+    if (!seen) return;
+    this.treeView = seen;
+    const [px, py, pz, dx, dy, dz, limit] = seen;
     for (const { data, near, far } of this.trees) {
       const a = near[0].instanceMatrix.array, b = far[0]?.instanceMatrix.array;
       let n = 0, f = 0;
@@ -278,6 +308,104 @@ export class View {
       };
       for (const mesh of near) apply(mesh, n, a);
       for (const mesh of far) apply(mesh, f, b);
+    }
+  }
+
+  // Everything that can be hit, as see-through surfaces with their triangles outlined. Built the
+  // first time it is shown.
+  #buildCollision() {
+    const { shapes, fixed, moving, trees, walls } = this.data.collision, layer = this.layers.collision, s = this.shared;
+    const material = (wireframe, opacity, fade) => new THREE.ShaderMaterial({
+      vertexShader: COLLISION_VERTEX, fragmentShader: COLLISION_FRAGMENT, wireframe,
+      uniforms: { fogColor: s.fogColor, fogNear: s.fogNear, fogFar: s.fogFar, color: { value: new THREE.Color(COLLISION_COLOR) }, opacity: { value: opacity }, fade: { value: fade } },
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    });
+    // Outlines get fainter from 60 feet on, where they would otherwise run together.
+    const materials = [material(false, 0.28, NO_FOG), material(true, 0.8, 60)];
+    const geometry = ({ positions, indices }) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+      g.setIndex(new THREE.BufferAttribute(indices, 1));
+      return g;
+    };
+    const instanced = (g, count) => {
+      const meshes = materials.map((m) => new THREE.InstancedMesh(g, m, count));
+      meshes[1].instanceMatrix = meshes[0].instanceMatrix;
+      layer.add(...meshes);
+      return meshes;
+    };
+    const parts = {};
+    for (const [key, list] of Object.entries(shapes)) parts[key] = list.map((p) => ({ object: p.object, geometry: geometry(p) }));
+
+    const matrix = new THREE.Matrix4(), byShape = Map.groupBy(fixed, (f) => f.shape);
+    for (const [key, list] of byShape) for (const part of parts[key]) {
+      const [mesh] = instanced(part.geometry, list.length);
+      list.forEach((f, n) => mesh.setMatrixAt(n, matrix.fromArray(f.matrix)));
+    }
+    const movers = moving.map((key) => (parts[key] ?? []).map((part) => {
+      const group = new THREE.Group();
+      group.matrixAutoUpdate = false;
+      group.add(...materials.map((m) => new THREE.Mesh(part.geometry, m)));
+      layer.add(group);
+      return { group, object: part.object };
+    }));
+    if (walls) layer.add(...materials.map((m) => new THREE.Mesh(geometry(walls), m)));
+
+    // Trees use a few basic shapes, stretched into place.
+    const basic = {
+      sphere: new THREE.SphereGeometry(1, 12, 8),
+      side: new THREE.CylinderGeometry(1, 1, 1, 16, 1, true).translate(0, 0.5, 0),
+      end: new THREE.SphereGeometry(1, 16, 4, 0, Math.PI * 2, 0, Math.PI / 2),
+    };
+    const types = trees.flatMap((list, n) => {
+      const type = this.data.trees.types[n], count = type.trees.length / 5;
+      if (!count) return [];
+      return [{ data: type.trees, pieces: list.flatMap((shape) => treePieces(shape, type)).flatMap(({ kind, place }) => {
+        const geometries = kind === "mesh" ? (this.data.models[type.model]?.surfaces ?? []).map(geometry) : [basic[kind]];
+        return geometries.map((g) => {
+          const meshes = instanced(g, count);
+          for (const mesh of meshes) mesh.frustumCulled = false;
+          return { meshes, place };
+        });
+      }) }];
+    });
+    // After models with see-through textures, which would paint over it.
+    layer.traverse((o) => { o.renderOrder = 1; });
+    this.collision = { movers, trees: types, view: null };
+  }
+
+  #updateCollision() {
+    if (!this.collision) this.#buildCollision();
+    const { movers, trees } = this.collision, matrix = new THREE.Matrix4();
+    movers.forEach((parts, n) => {
+      if (!parts.length) return;
+      const pose = poseOf(this.data, this.data.animated[n], this.clock);
+      for (const { group, object } of parts) {
+        group.matrix.fromArray(pose.matrix);
+        if (object !== null) group.matrix.multiply(matrix.fromArray(pose.objects[object]));
+        group.matrixWorldNeedsUpdate = true;
+      }
+    });
+    const seen = this.#viewpoint(this.collision.view);
+    if (!seen) return;
+    this.collision.view = seen;
+    const [px, py, pz, dx, dy, dz, limit] = seen;
+    for (const { data, pieces } of trees) {
+      if (!pieces.length) continue;
+      let n = 0;
+      for (let i = 0; i < data.length; i += 5) {
+        const x = data[i] - px, y = data[i + 1] - py, z = data[i + 2] - pz;
+        if (Math.hypot(x, y, z) > limit || x * dx + y * dy + z * dz < -80) continue;
+        for (const { meshes, place } of pieces) meshes[0].setMatrixAt(n, place(matrix, data.subarray(i, i + 5)));
+        n++;
+      }
+      for (const { meshes } of pieces) {
+        for (const mesh of meshes) mesh.count = n;
+        const attribute = meshes[0].instanceMatrix;
+        attribute.clearUpdateRanges();
+        attribute.addUpdateRange(0, n * 16);
+        attribute.needsUpdate = n > 0;
+      }
     }
   }
 
@@ -425,6 +553,7 @@ export class View {
     }
     this.camera.updateMatrixWorld();
     if (this.trees.length && this.layers.trees.visible) this.#updateTrees();
+    if (this.layers.collision.visible) this.#updateCollision();
     this.marker?.follow();
     const sky = this.sky && !this.skyHidden;
     this.renderer.setClearColor(sky ? this.belowSky : this.shared.fogColor.value);
@@ -435,4 +564,28 @@ export class View {
     }
     this.renderer.render(this.scene, this.camera);
   };
+}
+
+// The basic shapes that make up one collision shape of a tree, each with a function that sets
+// the matrix for a tree given as [x, y, z, radius, height]. Spheres and lines grow with the tree;
+// cylinders and meshes always keep their size.
+function treePieces({ shape, a, b, radius, height }, type) {
+  if (shape === "mesh") return [{ kind: "mesh", place: (m, [x, y, z]) => m.makeTranslation(x, y, z) }];
+  if (shape === "cylinder") return [{ kind: "side", place: (m, [x, y, z]) => m.makeScale(radius, height, radius).setPosition(x + a[0], y + a[1], z + a[2]) }];
+  const wide = (r) => (radius * r) / type.radius, tall = (h) => h / type.height;
+  if (shape === "sphere") return [{ kind: "sphere", place: (m, [x, y, z, r, h]) => {
+    const w = wide(r), t = tall(h);
+    return m.makeScale(w, w, w).setPosition(x + a[0] * t, y + a[1] * t, z + a[2] * t);
+  } }];
+  // A line with a radius: a tube with half a sphere on each end.
+  const from = new THREE.Vector3(...a), along = new THREE.Vector3(...b).sub(from), length = along.length();
+  const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), length ? along.clone().divideScalar(length) : new THREE.Vector3(0, 1, 0));
+  const at = new THREE.Vector3(), size = new THREE.Vector3();
+  const piece = (kind, start, stretch) => ({ kind, place: (m, [x, y, z, r, h]) => {
+    const w = wide(r), t = tall(h);
+    at.copy(from).addScaledVector(along, start).multiplyScalar(t);
+    at.x += x; at.y += y; at.z += z;
+    return m.compose(at, turn, size.set(w, stretch(w, t), w));
+  } });
+  return [piece("side", 0, (w, t) => length * t), piece("end", 1, (w) => w), piece("end", 0, (w) => -w)];
 }

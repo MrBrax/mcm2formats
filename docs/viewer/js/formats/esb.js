@@ -1,6 +1,8 @@
 // ESB: vegetation types and placed trees.
 import { Reader } from "./bytes.js";
 
+const SHAPES = ["mesh", "cylinder", "sphere", "line"];
+
 const lengthString = (r) => r.fixedString(r.u8());
 const optionalString = (r) => (r.u8() ? lengthString(r) : "");
 
@@ -18,7 +20,9 @@ export function parseEsb(bytes) {
       planarLighting: r.u32() !== 0, blendLods: r.u32() !== 0, keyColor: r.u32(),
     };
     if (auto) { r.skip(36); optionalString(r); }
-    r.skip(r.u32() * 36);
+    t.collision = Array.from({ length: r.u32() }, () => ({
+      shape: SHAPES[r.u32()], a: r.vec3(), b: r.vec3(), radius: r.f32(), height: r.f32(),
+    }));
     types[slot] = t;
   }
   optionalString(r);
