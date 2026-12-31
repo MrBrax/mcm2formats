@@ -63,16 +63,34 @@ transform "Body" -0.999831 0.018363 0.0 -0.018363 -0.999831 0.0 0.0 0.0 1.0 3381
 ```
 
 The 12 numbers are three axes and a position. The position is in the exporter's axes: **X
-east, Y north, Z up**. A height of 0 means "on the ground", so take it from the terrain.
+east, Y north, Z up**. The rotation is not used.
 
-Vehicles turn to follow the path, so their rotation in the file is not used. Keys can be far
-apart; join them with a smooth curve. These scene keys control the playback:
+### How vehicles follow a path
 
-| Key               | Meaning                                                          |
-|-------------------|------------------------------------------------------------------|
-| `AnimationType`   | `Procedural` for models on a path                                |
-| `VUE`             | The path                                                         |
-| `FPS`             | Frames per second                                                |
-| `LagDistance`     | Distance behind the start of the path, for trailers and carriages|
-| `FrontWheelsTurn` | Whether the front wheels steer                                   |
-| `Offset`          | Added to the position                                            |
+- **Time.** The path takes `last frame / FPS` seconds and then starts again.
+- **Curve.** Keys are joined with cubic Hermite curves. The tangent at a key is
+  `(next - previous) / (next frame - previous frame)`. The first and last key use their only
+  neighbour, so the curve does not run smoothly through the start.
+- **Lag.** `LagDistance` puts a vehicle that far behind on the same path.
+- **Height.** The height in the file is only used for distances and directions. The vehicle
+  stands on the terrain, or on a model's [collision mesh](COLLISION_FORMAT.md) if that has a
+  surface above the terrain and within 5 feet of the vehicle's current height. That is how
+  trains and cars get onto bridges and cross them. Two paths in OpenPit have a few keys
+  103 feet below ground, which does no harm.
+- **Direction.** The vehicle looks at the point 1 foot further along, tilted to the slope it
+  stands on. On terrain, that slope is the average of the normals of the four nearest
+  vertices, each weighted by one over its distance squared.
+- **Model.** The model's `Body` object goes on the path. Tyres are the objects `TireFrontL`,
+  `TireFrontR`, `TireBackL`, `TireBackR`, `TireMidL` and `TireMidR`. They all roll as if they were
+  as big as the first one. When the front wheels steer, they point to where the path is one
+  wheelbase ahead, by at most 30 degrees.
+
+| Scene key         | Default | Meaning                                                    |
+|-------------------|---------|------------------------------------------------------------|
+| `AnimationType`   |         | `Procedural` for models on a path                          |
+| `VUE`             |         | The path                                                   |
+| `FPS`             | 15      | Frames per second                                          |
+| `LagDistance`     | 0       | Distance behind, for trailers and carriages                |
+| `FrontWheelsTurn` | `T`, or `F` with a `LagDistance` | Whether the front wheels steer    |
+| `NumberOfTires`   | 4       | How many of the tyres above turn, in that order            |
+| `Offset`          | 0       | Added to the position, in world axes. The height is ignored|

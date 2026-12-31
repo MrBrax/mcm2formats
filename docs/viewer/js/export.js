@@ -1,5 +1,5 @@
 // Mesh and heightmap export. No DOM use, so it runs in a worker.
-import { poseOf } from "./pose.js";
+import { poseOf, hasParts } from "./pose.js";
 import { packTiles } from "./terrain-mesh.js";
 
 const FEET_TO_METRES = 0.3048;
@@ -95,7 +95,7 @@ function collect(scene, options) {
     const moving = group("Animated models");
     for (const i of scene.animated) {
       const pose = poseOf(scene, i, 0), model = scene.models[i.model];
-      if (!i.motion) { place(moving, model.name, modelMesh(i.model), { matrix: pose.matrix }); continue; }
+      if (!hasParts(i)) { place(moving, model.name, modelMesh(i.model), { matrix: pose.matrix }); continue; }
       meshes.push({ name: model.name, parts: model.surfaces.map((s) => ({ ...posed(s, pose.objects), uvs: s.uvs, indices: s.indices, material: "model:" + s.texture })) });
       place(moving, model.name, meshes.length - 1, { matrix: pose.matrix });
     }

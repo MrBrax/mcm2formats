@@ -4,7 +4,7 @@
 // detail and fog all work on the stored values.
 import * as THREE from "../vendor/three/three.module.js";
 import { CHUNK, gridIndices, gridVertices } from "./terrain-mesh.js";
-import { poseOf } from "./pose.js";
+import { poseOf, hasParts } from "./pose.js";
 
 THREE.ColorManagement.enabled = false;
 
@@ -228,18 +228,18 @@ export class View {
       }
     }
     this.animated = data.animated.map((item) => {
-      const model = data.models[item.model], group = new THREE.Group();
+      const model = data.models[item.model], group = new THREE.Group(), parts = hasParts(item);
       group.matrixAutoUpdate = false;
       for (const surface of model.surfaces) {
-        const g = this.#geometry(surface, item.motion ? surface.local : surface.positions);
-        if (item.motion) g.setAttribute("objectIndex", new THREE.BufferAttribute(Float32Array.from(surface.objectOf), 1));
-        const mesh = new THREE.Mesh(g, this.#material(surface.texture, { lit: item.lit, objects: item.motion ? model.objects.length : 0 }));
-        mesh.frustumCulled = !item.motion;
+        const g = this.#geometry(surface, parts ? surface.local : surface.positions);
+        if (parts) g.setAttribute("objectIndex", new THREE.BufferAttribute(Float32Array.from(surface.objectOf), 1));
+        const mesh = new THREE.Mesh(g, this.#material(surface.texture, { lit: item.lit, objects: parts ? model.objects.length : 0 }));
+        mesh.frustumCulled = !parts;
         mesh.userData.model = item.model;
         group.add(mesh);
       }
       this.layers.models.add(group);
-      return { item, group };
+      return { item, group, parts };
     });
   }
 
@@ -545,11 +545,11 @@ export class View {
     if (!this.data) return;
     this.onFrame?.(dt);
     if (this.playing) this.clock += dt;
-    if (this.layers.models.visible) for (const { item, group } of this.animated) {
+    if (this.layers.models.visible) for (const { item, group, parts } of this.animated) {
       const pose = poseOf(this.data, item, this.clock);
       group.matrix.fromArray(pose.matrix);
       group.matrixWorldNeedsUpdate = true;
-      if (item.motion) for (const mesh of group.children) mesh.material.uniforms.objects.value.forEach((m, i) => m.fromArray(pose.objects[i]));
+      if (parts) for (const mesh of group.children) mesh.material.uniforms.objects.value.forEach((m, i) => m.fromArray(pose.objects[i]));
     }
     this.camera.updateMatrixWorld();
     if (this.trees.length && this.layers.trees.visible) this.#updateTrees();

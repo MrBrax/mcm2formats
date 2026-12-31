@@ -12,6 +12,8 @@ import { parseModel } from "./formats/model.js";
 import { parseMcf, parseMot, parseVue } from "./formats/motion.js";
 import { parseTdf, parseWpt } from "./formats/route.js";
 import { decodeTexture } from "./formats/texture.js";
+import { heightAt, ModelGround } from "./ground.js";
+import { samplePath } from "./path.js";
 import { buildCollision, COLLISION_ARCHIVE } from "./collision.js";
 
 // Archives the viewer reads. Audio, bikes, fonts and engine data are not needed.
@@ -63,6 +65,10 @@ export function buildScene(library, envName, envBytes, progress = () => {}) {
   progress("Reading trees");
   const esbBytes = only("esb"), esb = esbBytes && parseEsb(esbBytes);
   const trees = esb && readTrees(ctx, esb);
+  const collision = buildCollision({
+    scn, instances, animated, esb, models: ctx.models, find: ctx.read, hasCollisionFiles: library.archives.has(COLLISION_ARCHIVE),
+  });
+  followPaths(ctx, animated, collision);
   progress("Reading sky and routes");
 
   return {
@@ -70,10 +76,7 @@ export function buildScene(library, envName, envBytes, progress = () => {}) {
     title: scn.get("SceneInfo", "SceneName"),
     eventType: scn.get("SceneInfo", "EventType"),
     files: env.names(),
-    terrain, instances, animated, trees,
-    collision: buildCollision({
-      scn, instances, animated, esb, models: ctx.models, find: ctx.read, hasCollisionFiles: library.archives.has(COLLISION_ARCHIVE),
-    }),
+    terrain, instances, animated, trees, collision,
     models: ctx.models,
     textures: ctx.textures,
     sky: readSky(ctx),
@@ -111,15 +114,6 @@ function readTerrain(ctx, trn) {
     sizeX: t.width * TILE_CELLS * t.scale, sizeZ: t.breadth * TILE_CELLS * t.scale,
     heights: t.heights, normals: t.normals, zones: t.zones, tiles, images,
   };
-}
-
-// Height at a position given in the game's axes, on the triangles that are drawn.
-export function heightAt(t, x, z) {
-  const fx = Math.min(Math.max(x / t.scale, 0), t.columns - 1.001), fz = Math.min(Math.max(z / t.scale, 0), t.rows - 1.001);
-  const ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, i = iz * t.columns + ix;
-  const a = t.heights[i], b = t.heights[i + 1], c = t.heights[i + t.columns], d = t.heights[i + t.columns + 1];
-  if (((ix + iz) & 1) === 0) return u > v ? a + (b - a) * u + (d - b) * v : a + (d - c) * u + (c - a) * v;
-  return u + v < 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
 }
 
 function readDetail(ctx) {
@@ -269,24 +263,45 @@ function readAnimations(ctx) {
     out.push({
       model, motion, file: mcfName || name, lit: scn.bool(s, "UseLighting", true),
       matrix: placement(position, scn.vec3(s, "LookVector"), scn.vec3(s, "UpVector")),
-      path: readPath(ctx, s),
+      path: readPath(ctx, s, model),
     });
   }
   return out;
 }
 
-function readPath(ctx, s) {
-  const name = ctx.scn.get(s, "VUE");
+// Tyres in the order of the game's list. Scenes say how many of them turn.
+const TIRES = ["tirefrontl", "tirefrontr", "tirebackl", "tirebackr", "tiremidl", "tiremidr"];
+
+function readPath(ctx, s, model) {
+  const { scn } = ctx, name = scn.get(s, "VUE");
   if (!name) return null;
   const bytes = ctx.read(name);
   if (!bytes) { if (ctx.library.archives.size) ctx.missing.add(name); return null; }
   const keys = parseVue(bytes);
   if (keys.length < 2) return null;
+  const { objects, surfaces } = ctx.models[model], find = (wanted) => objects.findIndex((o) => o.name.toLowerCase() === wanted);
+  const tires = TIRES.slice(0, scn.num(s, "NumberOfTires", 4)).map(find).filter((i) => i >= 0);
+  const lag = scn.num(s, "LagDistance");
+  let radius = 0; // of the first tyre, for all of them
+  for (const { local, objectOf } of surfaces) objectOf.forEach((o, i) => { if (o === tires[0]) radius = Math.max(radius, local[i * 3 + 1]); });
   return {
-    fps: ctx.scn.num(s, "FPS", 15), lag: ctx.scn.num(s, "LagDistance"),
-    frames: keys.map((k) => k.frame),
-    points: keys.map((k) => [k.east, k.up === 0 ? null : k.up, k.north]),
+    file: name.toLowerCase(), keys, track: null, fps: scn.num(s, "FPS", 15), lag, radius, tires: radius > 0 ? tires : [],
+    body: objects[find("body")]?.translation ?? [0, 0, 0], offset: scn.vec3(s, "Offset", [0, 0, 0]),
+    // Front wheels steer unless the scene says otherwise, or something is being towed.
+    wheelbase: scn.bool(s, "FrontWheelsTurn", lag === 0) ? tires.map((i) => objects[i].translation[2]).filter((z) => z > 0).pop() ?? 0 : 0,
   };
+}
+
+// Vehicles drive on the terrain and on models, so paths can only be worked out after those.
+function followPaths(ctx, animated, collision) {
+  const tracks = new Map(), paths = animated.map((i) => i.path).filter(Boolean);
+  if (!paths.length) return;
+  const models = new ModelGround(collision);
+  for (const path of paths) {
+    if (!tracks.has(path.file)) tracks.set(path.file, samplePath(path.keys, ctx.terrain, models));
+    path.track = tracks.get(path.file);
+    delete path.keys;
+  }
 }
 
 // ---- Trees -----------------------------------------------------------------------------
