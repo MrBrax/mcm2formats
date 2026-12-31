@@ -9,7 +9,9 @@ import { poseOf, hasParts } from "./pose.js";
 THREE.ColorManagement.enabled = false;
 
 const EYE = 7;              // camera height at the start line, roughly a standing rider
-const TREE_MODEL_RANGE = 300; // beyond this, trees are drawn as the game's billboards
+// Trees are models up to `end`, and flat pictures beyond it, which already fade in from `start`.
+// These are the game's distances at its highest detail setting.
+const TREE_MODELS = { start: 75, end: 150 };
 const NO_FOG = 1e9;
 const COLLISION_COLOR = 0xff3b6b;
 
@@ -36,13 +38,13 @@ void main() {
 }`;
 
 const MODEL_VERTEX = `
-varying vec2 vUv; varying vec3 vLight; varying float vDepth;
+varying vec2 vUv; varying vec3 vLight; varying float vDepth, vFade;
 uniform vec3 ambient, sun, sunDirection; uniform float lit;
 #ifdef OBJECTS
 attribute float objectIndex; uniform mat4 objects[OBJECTS];
 #endif
 void main() {
-  vUv = uv;
+  vUv = uv; vFade = 1.0;
   mat4 m = modelMatrix;
   #ifdef USE_INSTANCING
   m = m * instanceMatrix;
@@ -58,26 +60,28 @@ void main() {
   vDepth = -p.z; gl_Position = projectionMatrix * p;
 }`;
 const BILLBOARD_VERTEX = `
-varying vec2 vUv; varying vec3 vLight; varying float vDepth;
+varying vec2 vUv; varying vec3 vLight; varying float vDepth, vFade;
 uniform vec3 ambient, sun, sunDirection;
 void main() {
-  vUv = uv;
+  vUv = uv; vFade = instanceMatrix[0].y;
   vec3 base = instanceMatrix[3].xyz;
-  vec3 toward = normalize(vec3(cameraPosition.x - base.x, 0.0, cameraPosition.z - base.z) + vec3(1e-5, 0.0, 0.0));
-  vec3 side = vec3(toward.z, 0.0, -toward.x);
+  // All pictures face the way the camera does. The middle is lit from the front and the edges
+  // from the side, turned slightly to the back.
+  vec3 side = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0])), front = vec3(-side.z, 0.0, side.x);
   vec3 w = base + side * position.x * instanceMatrix[0].x + vec3(0.0, position.y * instanceMatrix[1].y, 0.0);
-  vLight = min(ambient + sun * max(dot(toward, sunDirection), 0.0), 1.0);
+  vec3 n = position.x == 0.0 ? front : normalize(side * sign(position.x) - front * 0.1);
+  vLight = min(ambient + sun * max(dot(n, sunDirection), 0.0), 1.0);
   vec4 p = viewMatrix * vec4(w, 1.0);
   vDepth = -p.z; gl_Position = projectionMatrix * p;
 }`;
 const MODEL_FRAGMENT = `
-varying vec2 vUv; varying vec3 vLight; varying float vDepth;
+varying vec2 vUv; varying vec3 vLight; varying float vDepth, vFade;
 uniform sampler2D map; uniform float cutoff;
 ${FOG_GLSL}
 void main() {
   vec4 c = texture2D(map, vUv);
   if (c.a < cutoff) discard;
-  gl_FragColor = vec4(withFog(c.rgb * vLight, vDepth), c.a);
+  gl_FragColor = vec4(withFog(c.rgb * vLight, vDepth), c.a * vFade);
 }`;
 
 const COLLISION_VERTEX = `
@@ -115,7 +119,7 @@ export class View {
     this.white = this.#texture({ width: 1, height: 1, rgba: new Uint8Array([255, 255, 255, 255]) });
     this.shared = {
       fogColor: { value: new THREE.Color() }, fogNear: { value: NO_FOG }, fogFar: { value: NO_FOG * 2 },
-      ambient: { value: new THREE.Vector3(1, 1, 1) }, sun: { value: new THREE.Vector3() }, sunDirection: { value: new THREE.Vector3(0, 1, 0) },
+      ambient: { value: new THREE.Vector3(1, 1, 1) }, sun: { value: new THREE.Vector3() }, sunDirection: { value: new THREE.Vector3(0, 1, 0) }, treeSunDirection: { value: new THREE.Vector3() },
       detail: { value: null }, detailAmount: { value: 1 }, detailRepeat: { value: 36 },
     };
     this.gameFog = true;
@@ -136,6 +140,7 @@ export class View {
     s.ambient.value.set(...data.lights.ambient);
     s.sun.value.set(...data.lights.sun);
     s.sunDirection.value.set(...data.lights.sunDirection);
+    s.treeSunDirection.value.set(...data.lights.treeSunDirection);
     s.detail.value = data.detail ? this.#texture(data.detail, { repeat: true }) : this.white;
     s.detailAmount.value = data.detail ? 1 : 0;
     s.detailRepeat.value = data.detail?.repeat ?? 36;
@@ -171,17 +176,17 @@ export class View {
     return this.textures.get(key);
   }
 
-  #material(key, { lit = true, objects = 0, tree = false, billboard = false } = {}) {
+  #material(key, { lit = true, objects = 0, tree = false, billboard = false, fade = false } = {}) {
     const s = this.shared, alpha = this.data.textures[key]?.alpha ?? "opaque", blend = alpha === "blend" && !tree;
     return new THREE.ShaderMaterial({
       vertexShader: billboard ? BILLBOARD_VERTEX : MODEL_VERTEX, fragmentShader: MODEL_FRAGMENT,
       defines: objects ? { OBJECTS: objects } : {},
       uniforms: {
-        fogColor: s.fogColor, fogNear: s.fogNear, fogFar: s.fogFar, ambient: s.ambient, sun: s.sun, sunDirection: s.sunDirection,
+        fogColor: s.fogColor, fogNear: s.fogNear, fogFar: s.fogFar, ambient: s.ambient, sun: s.sun, sunDirection: tree ? s.treeSunDirection : s.sunDirection,
         map: { value: this.#modelTexture(key) }, lit: { value: lit ? 1 : 0 }, cutoff: { value: blend ? 0.02 : 0.5 },
         ...(objects && { objects: { value: Array.from({ length: objects }, () => new THREE.Matrix4()) } }),
       },
-      transparent: blend, depthWrite: !blend, side: tree ? THREE.DoubleSide : THREE.FrontSide,
+      transparent: blend || fade, depthWrite: !blend && !fade, side: tree ? THREE.DoubleSide : THREE.FrontSide,
     });
   }
 
@@ -258,16 +263,21 @@ export class View {
       const near = type.surfaces
         ? type.surfaces.map((s) => make(this.#geometry(s), this.#material(s.texture, { tree: true })))
         : [make(new THREE.ConeGeometry(0.5, 1, 6).translate(0, 0.5, 0), this.#material("", { tree: true }))];
-      let far = [];
+      let far = [], fading = [];
       if (type.billboard) {
-        const b = type.billboard, [u0, u1, v0, v1] = b.uv, g = new THREE.BufferGeometry();
-        g.setAttribute("position", new THREE.BufferAttribute(new Float32Array([b.left, 0, 0, b.right, 0, 0, b.right, 1, 0, b.left, 1, 0]), 3));
-        g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array([u0, v0, u1, v0, u1, v1, u0, v1]), 2));
-        g.setIndex([0, 1, 2, 0, 2, 3]);
+        // The picture starts as high as the lowest point of the model.
+        let foot = Infinity;
+        for (const s of type.surfaces ?? []) for (let i = 1; i < s.positions.length; i += 3) foot = Math.min(foot, s.positions[i]);
+        if (!Number.isFinite(foot)) foot = 0;
+        const b = type.billboard, top = foot + 1, [u0, u1, v0, v1] = b.uv, uc = u0 - (b.left / (b.right - b.left)) * (u1 - u0), g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.BufferAttribute(new Float32Array([b.left, foot, 0, 0, foot, 0, b.right, foot, 0, b.left, top, 0, 0, top, 0, b.right, top, 0]), 3));
+        g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array([u0, v0, uc, v0, u1, v0, u0, v1, uc, v1, u1, v1]), 2));
+        g.setIndex([0, 1, 4, 0, 4, 3, 1, 2, 5, 1, 5, 4]);
         far = [make(g, this.#material(b.texture, { tree: true, billboard: true }))];
+        if (type.fades && type.surfaces) fading = [make(g, this.#material(b.texture, { tree: true, billboard: true, fade: true }))];
       }
       if (!type.surfaces) near[0].material.uniforms.map.value = this.#placeholder ??= this.#texture({ width: 1, height: 1, rgba: new Uint8Array([70, 104, 58, 255]) });
-      this.trees.push({ data: type.trees, near, far });
+      this.trees.push({ data: type.trees, near, far, fading });
     }
     this.treeView = null;
   }
@@ -287,17 +297,23 @@ export class View {
     if (!seen) return;
     this.treeView = seen;
     const [px, py, pz, dx, dy, dz, limit] = seen;
-    for (const { data, near, far } of this.trees) {
-      const a = near[0].instanceMatrix.array, b = far[0]?.instanceMatrix.array;
-      let n = 0, f = 0;
+    for (const { data, near, far, fading } of this.trees) {
+      const a = near[0].instanceMatrix.array, b = far[0]?.instanceMatrix.array, c = fading[0]?.instanceMatrix.array;
+      let n = 0, f = 0, m = 0;
       for (let i = 0; i < data.length; i += 5) {
         const x = data[i] - px, y = data[i + 1] - py, z = data[i + 2] - pz, d = Math.hypot(x, y, z);
         if (d > limit || x * dx + y * dy + z * dz < -80) continue;
-        const close = d < TREE_MODEL_RANGE || !b, out = close ? a : b, o = (close ? n++ : f++) * 16;
-        out[o] = data[i + 3]; out[o + 1] = out[o + 2] = out[o + 3] = out[o + 4] = 0;
-        out[o + 5] = data[i + 4]; out[o + 6] = out[o + 7] = out[o + 8] = out[o + 9] = 0;
-        out[o + 10] = data[i + 3]; out[o + 11] = 0;
-        out[o + 12] = data[i]; out[o + 13] = data[i + 1]; out[o + 14] = data[i + 2]; out[o + 15] = 1;
+        // The matrix of a flat picture has its opacity in an unused place, see BILLBOARD_VERTEX.
+        const put = (out, o, opacity) => {
+          out[o] = data[i + 3]; out[o + 1] = opacity; out[o + 2] = out[o + 3] = out[o + 4] = 0;
+          out[o + 5] = data[i + 4]; out[o + 6] = out[o + 7] = out[o + 8] = out[o + 9] = 0;
+          out[o + 10] = data[i + 3]; out[o + 11] = 0;
+          out[o + 12] = data[i]; out[o + 13] = data[i + 1]; out[o + 14] = data[i + 2]; out[o + 15] = 1;
+        };
+        const flat = Math.hypot(x, z), { start, end } = TREE_MODELS;
+        if (flat > end && b) { put(b, f++ * 16, 1); continue; }
+        put(a, n++ * 16, 0);
+        if (flat > start && c) put(c, m++ * 16, (flat - start) / (end - start));
       }
       const apply = (mesh, count, source) => {
         mesh.count = count;
@@ -308,6 +324,7 @@ export class View {
       };
       for (const mesh of near) apply(mesh, n, a);
       for (const mesh of far) apply(mesh, f, b);
+      for (const mesh of fading) apply(mesh, m, c);
     }
   }
 

@@ -355,7 +355,7 @@ function readTrees(ctx, esb) {
   const types = [];
   esb.types.forEach((v, slot) => {
     slots.set(slot, types.length);
-    types.push({ name: v.name, height: v.meanHeight, radius: v.meanRadius, model: addModel(ctx, v.name + ".slt"), surfaces: treeSurfaces(ctx, v), billboard: billboard(ctx, v), trees: [] });
+    types.push({ name: v.name, height: v.meanHeight, radius: v.meanRadius, model: addModel(ctx, v.name + ".slt"), surfaces: treeSurfaces(ctx, v), billboard: billboard(ctx, v), fades: v.blendLods, trees: [] });
   });
   for (const tree of esb.trees) {
     const v = esb.types[tree.type];
@@ -417,7 +417,7 @@ function readSky(ctx) {
 }
 
 function readLights(scn) {
-  const lights = { ambient: [0, 0, 0], sun: [0, 0, 0], sunDirection: [0, 1, 0] };
+  const lights = { ambient: [0, 0, 0], sun: [0, 0, 0], sunDirection: [0, 1, 0], treeSunDirection: [0, 0, 0] };
   for (let i = 1; i <= scn.num("Lights", "NumberOfLights"); i++) {
     const s = `Light${i}`, type = scn.get(s, "Type").toLowerCase();
     if (type === "ambient") lights.ambient = color(scn, s);
@@ -425,9 +425,12 @@ function readLights(scn) {
       // A directional light shines from Position to TargetPosition. An "ObjectPoint" light shines
       // from Position itself, which PlaceLightAtInfinity (always set) moves so far out from the
       // corner of the map that it comes from the same side everywhere.
-      const from = scn.vec3(s, "Position", [-2000, 4000, 1252]), to = type === "directional" ? scn.vec3(s, "TargetPosition", [0, 0, 0]) : [0, 0, 0];
+      const from = scn.vec3(s, "Position", [-2000, 4000, 1252]), target = scn.vec3(s, "TargetPosition", [0, 0, 0]);
+      const to = type === "directional" ? target : [0, 0, 0];
       lights.sun = color(scn, s);
       lights.sunDirection = unit([from[0] - to[0], from[1] - to[1], -(from[2] - to[2])]) ?? [0, 1, 0];
+      // Trees use the direction to the target with either type, laid flat.
+      lights.treeSunDirection = unit([from[0] - target[0], 0, -(from[2] - target[2])]) ?? [0, 0, 0];
     }
   }
   return lights;

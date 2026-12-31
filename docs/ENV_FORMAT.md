@@ -238,7 +238,15 @@ radius = meanRadius - (meanRadius - minRadius) * radiusVariation / 128
 
 The tree's model has the name of its type. Scale it so that it is `height` tall and
 `2 * radius` wide. Far away the game draws the billboard texture instead, using the part
-from `uLeft` to `uRight` and `vBottom` to `vTop`, with the trunk at `uCenter`.
+from `uLeft` to `uRight` and `vBottom` to `vTop`, with the trunk at `uCenter`. The
+billboard starts as high as the lowest point of the model.
+
+At the highest detail setting, trees are models up to 150 ft from the camera, measured
+horizontally, and billboards beyond that. With `blendLODs`, the billboard already fades in over
+the model from 75 ft. Lower settings use shorter distances. All billboards face the way the camera
+does, not the camera itself. They are lit at three points across: the middle from the front,
+and each edge from its own side, turned slightly to the back. Trees use the sun's direction from
+`Position` to `TargetPosition` with either type of light, but laid flat.
 
 The collision shapes are relative to the foot of the tree:
 
