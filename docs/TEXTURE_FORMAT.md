@@ -11,13 +11,16 @@ the file starts with a `u32` below 31. In a Targa file it is the image type, whi
 
 ```
 u32  format
-u32  unknown
+u32  size
 u32  width
 u32  height
 u32  nameLen
 u8   paletteName[nameLen]     empty unless the format uses a palette
 ...                           image data
 ```
+
+`size` is the number of bytes of image data in compressed textures (`0x07`, `0x0B`). In the
+mipmapped ones (`0x16`, `0x1A`) it is always 2, the size of the smallest level.
 
 The format gives both the pixels and how they are stored:
 
@@ -66,7 +69,8 @@ their alpha.
 8-bit textures name a `.pal8` file from the same archive:
 
 ```
-u32  unknown[2]
+u32  zero                     always 0
+u32  colourCount              always 256
 u32  nameLen
 u8   name[nameLen]
 u8   colours[256][3]          R, G, B

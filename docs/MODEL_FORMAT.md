@@ -24,7 +24,7 @@ i32  parent[objectCount]        -1 for a root
 u32  materialCount
 materialCount times:
   char name[128]                texture file name, may be empty
-  u16  unknown
+  u16  unused                   leftover memory, differs at random
 u32  lodCount
 u32  useAutoLod                 1
 f32  lodDistance[lodCount - 1]
@@ -38,12 +38,13 @@ lodCount times:                 most detailed first
 | Offset | Type       | Field                                                  |
 |--------|------------|--------------------------------------------------------|
 | `0x00` | `char[128]`| Name, NUL-terminated. The rest is uninitialised        |
-| `0x80` | `f32[12]`  | Transform. Rotation is identity in 390 of the 391 files|
-| `0xB0` | `f32[3]`   | Position relative to the parent                        |
-| `0xBC` | `u8[12]`   | Unknown                                                |
+| `0x80` | `f32[4][4]`| Transform relative to the parent: X, Y and Z axis, then position (`0xB0`). The fourth column is 0, 0, 0, 1. Rotation is identity in 390 of the 391 files |
+| `0xC0` | `u32`      | Always 0                                               |
+| `0xC4` | `u32`      | Always 1                                               |
 | `0xC8` | `f32[3]`   | Centre of the bounding box                             |
 | `0xD4` | `f32[3]`   | Half the size of the bounding box                      |
-| `0xE0` | `u8[28]`   | Unknown                                                |
+| `0xE0` | `u32`      | Always 0                                               |
+| `0xE4` | `f32[6]`   | A second box, centre and half size. Zero or the same as the first in all but 37 of 721 objects. Its purpose is unknown |
 
 ### 1.2 Surface
 

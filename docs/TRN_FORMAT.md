@@ -91,7 +91,7 @@ The tree has three levels:
 | `0x04` | `f32`     | `scale2`: height scale of the map, the same in every node    |
 | `0x08` | `f32`     | Lowest height                                                |
 | `0x0C` | `f32`     | Highest height                                               |
-| `0x10` | `u16`     | Unknown                                                      |
+| `0x10` | `u16`     | Level of detail, see [Buckets](#53-buckets)                  |
 | `0x12` | `u16`     | `leaf`: index into the leaf offset table. 0 on the root      |
 | `0x14` | `u32`     | Overview texture × 2                                         |
 | `0x18` | `u32[16]` | Textures × 2, or `0xFFFE` for none                           |
@@ -138,7 +138,7 @@ Neighbouring leaves repeat the vertices on their shared edge.
 | Offset | Type    | Field                                                            |
 |--------|---------|------------------------------------------------------------------|
 | `0`    | `u8`    | Terrain zone: 0, or a zone from the scene's `[TerrainZone<n>]`   |
-| `1`    | `u8`    | Bucket, see below. Its meaning is unknown                        |
+| `1`    | `u8`    | Bucket: how much detail the vertex adds, see below               |
 | `2`    | `u16`   | Height                                                           |
 | `4`    | `i8[3]` | Normal (X, Y, Z), 127 = 1.0                                      |
 | `7`    | `u8`    | Padding                                                          |
@@ -158,11 +158,19 @@ repeating outer parts of a map are stored.
 
 ### 5.3 Buckets
 
-The first two blocks only sort the vertices by their bucket byte, so a reader can skip
-them:
+The bucket byte is a level of detail value. It is higher for vertices that would change the
+shape of the ground more if they were left out. The first two blocks only sort the vertices by
+it, so a reader that always uses full detail can skip them:
 
 - `bucketStart` is 256 `u16`. Entry `i` is the number of vertices whose bucket is below `i`.
 - `vertexOrder` is 289 `u16` vertex indices ordered by bucket, then a `u16` 0.
+
+The `u16` at `0x10` of a node is the same kind of value on a finer scale. For a leaf node
+it follows from the highest bucket in its leaf: 17 gives 17, 52 gives 61, 100 gives 204, 143 gives
+686, 199 gives 5038 and 236 gives 25631, the same in each of the three tracks compared. Tiles and
+the root have higher values than their children. The game works out a 16-bit number from the
+distance to each node and the detail setting, most likely to compare it with this one. The
+formula between the two scales is not known.
 
 ## 6. Triangles
 
