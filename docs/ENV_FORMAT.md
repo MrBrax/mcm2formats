@@ -147,6 +147,14 @@ INI-style text with CRLF line endings.
 | `[StaticModels]`, `[Model<n>]`   | `NumberOfStaticModels`; `SLT`, `Position`, `LookVector`, `UpVector`, `Scale` (ignored by the game), `Collision`, sound |
 | `[ResourceFiles]`, `[Stadium]`   | Supercross and Tag only: stadium `.tex` files; `.seg` file with the stadium's [collision outline](COLLISION_FORMAT.md#2-seg-stadium-outline), and its placement |
 
+**Lights.** Tracks have an `Ambient` light and one that acts as the sun. If that one's `Type`
+is `Directional`, it shines from `Position` towards `TargetPosition`. If it is `ObjectPoint`
+(four quarries and all Tag tracks), it shines from `Position` alone. `PlaceLightAtInfinity` is on
+everywhere: it moves the light to `normalize(Position) * 80000`, so the direction hardly
+differs between objects. The light only affects models and trees, as the terrain textures
+already include theirs. The game also knows `VertexPoint`, `PointNoise`, `Spot` and
+`AmbientNoise`, which no track uses.
+
 `LookVector` and `UpVector` are not always unit length. Normalise them before use.
 
 Stadium `.tex` archives reuse the same texture names. Look in the ones listed under

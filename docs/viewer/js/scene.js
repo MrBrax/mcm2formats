@@ -365,7 +365,10 @@ function readLights(scn) {
     const s = `Light${i}`, type = scn.get(s, "Type").toLowerCase();
     if (type === "ambient") lights.ambient = color(scn, s);
     else if (scn.bool(s, "EmitsLight", true)) {
-      const from = scn.vec3(s, "Position", [-2000, 4000, 1252]), to = scn.vec3(s, "TargetPosition", [0, 0, 0]);
+      // A directional light shines from Position to TargetPosition. An "ObjectPoint" light shines
+      // from Position itself, which PlaceLightAtInfinity (always set) moves so far out from the
+      // corner of the map that it comes from the same side everywhere.
+      const from = scn.vec3(s, "Position", [-2000, 4000, 1252]), to = type === "directional" ? scn.vec3(s, "TargetPosition", [0, 0, 0]) : [0, 0, 0];
       lights.sun = color(scn, s);
       lights.sunDirection = unit([from[0] - to[0], from[1] - to[1], -(from[2] - to[2])]) ?? [0, 1, 0];
     }
